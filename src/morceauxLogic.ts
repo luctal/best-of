@@ -16,6 +16,26 @@ export type Confiance = 'sur' | 'choix' | 'approche' | 'introuvable'
 export interface Choix {
   confiance: Confiance
   candidat: Candidat | null
+  ecartes?: string[] // BO4 : titres Deezer écartés (version instrumentale, remix, live...), pour la remarque
+}
+
+// BO4 : versions à écarter, repérées par un mot du titre Deezer (parenthèses comprises).
+const MOTS_VERSION: [string, RegExp][] = [
+  ['instrumental', /\binstrumentals?\b/i],
+  ['remix', /\bremix(?:es|ed)?\b/i],
+  ['live', /\blive\b/i],
+  ['acoustic', /\bacoustic\b/i],
+  ['karaoke', /\bkaraoke\b/i],
+  ['sped up', /\bsped[\s-]+up\b/i],
+  ['deluxe', /\bdeluxe\b/i],
+  ['expanded', /\bexpanded\b/i],
+  ['bonus', /\bbonus\b/i],
+]
+
+// Mot de version trouvé dans le titre Deezer, sauf s'il fait partie du titre demandé (un album qui s'appelle « Live » reste valable).
+export function motVersion(titreDeezer: string, albumDemande: string): string | null {
+  for (const [nom, re] of MOTS_VERSION) if (re.test(titreDeezer) && !re.test(albumDemande)) return nom
+  return null
 }
 
 // Édition « deluxe / expanded / bonus » : un de ces mots dans le titre brut.
@@ -52,25 +72,38 @@ export function comparerCandidats(a: Candidat, b: Candidat): number {
   return (a.releaseDate || '9999').localeCompare(b.releaseDate || '9999')
 }
 
-export function choisirCandidat(artiste: string, album: string, candidats: readonly Candidat[]): Choix {
+// ecarterVersions : règle BO4 (versions écartées) ; faux = règle BO3, inchangée.
+export function choisirCandidat(artiste: string, album: string, candidats: readonly Candidat[], ecarterVersions = false): Choix {
   const exacts: Candidat[] = []
   const proches: Candidat[] = []
+  const ecartes: string[] = []
+  const fin = (r: Choix): Choix => (ecartes.length > 0 ? { ...r, ecartes } : r)
   for (const c of candidats) {
     const la = lien(artiste, c.artiste)
     const lt = lien(album, c.titre)
+    if (ecarterVersions && la !== null && lt !== null) {
+      const mot = motVersion(c.titre, album)
+      if (mot !== null) {
+        ecartes.push(`${c.titre} (${mot})`)
+        continue
+      }
+    }
     if (la === 'exact' && lt === 'exact') exacts.push(c)
     else if (la !== null && lt !== null) proches.push(c)
   }
-  if (exacts.length === 1) return { confiance: 'sur', candidat: exacts[0] }
-  if (exacts.length > 1) return { confiance: 'choix', candidat: [...exacts].sort(comparerCandidats)[0] }
-  if (proches.length > 0) return { confiance: 'approche', candidat: [...proches].sort(comparerCandidats)[0] }
-  return { confiance: 'introuvable', candidat: null }
+  if (exacts.length === 1) return fin({ confiance: 'sur', candidat: exacts[0] })
+  if (exacts.length > 1) return fin({ confiance: 'choix', candidat: [...exacts].sort(comparerCandidats)[0] })
+  if (proches.length > 0) return fin({ confiance: 'approche', candidat: [...proches].sort(comparerCandidats)[0] })
+  return fin({ confiance: 'introuvable', candidat: null })
 }
 
 // Remarque de cohérence : plus de cœurs que de morceaux.
 export function remarqueCoherence(coeurs: number | null, nbTracks: number | null): string {
   return coeurs !== null && nbTracks !== null && coeurs > nbTracks ? `coeurs ${coeurs} > nb_tracks ${nbTracks}` : ''
 }
+
+// Remarque BO4 : versions écartées.
+export const remarqueEcartes = (ecartes: readonly string[] | undefined): string => (ecartes && ecartes.length > 0 ? `édition écartée : ${[...new Set(ecartes)].join(', ')}` : '')
 
 export const ENTETE_CSV = ['id', 'artiste', 'album', 'coeurs', 'deezer_album_id', 'titre_deezer', 'artiste_deezer', 'nb_tracks', 'record_type', 'confiance', 'remarque']
 

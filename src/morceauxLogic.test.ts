@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellule, choisirCandidat, estEdition, inclusion, ligneCsv, remarqueCoherence, type Candidat } from './morceauxLogic'
+import { cellule, choisirCandidat, estEdition, inclusion, ligneCsv, motVersion, remarqueCoherence, remarqueEcartes, type Candidat } from './morceauxLogic'
 
 const c = (id: number, titre: string, artiste: string, nbTracks: number | null, recordType = 'album', releaseDate = '2022-05-01'): Candidat => ({ id, titre, artiste, nbTracks, recordType, releaseDate })
 
@@ -33,6 +33,52 @@ describe('choisirCandidat', () => {
   })
   it('un exact l\'emporte sur un voisin', () => {
     expect(choisirCandidat('A', 'T', [c(1, 'T Live', 'A', 3), c(2, 'T', 'A', 12)])).toMatchObject({ confiance: 'sur', candidat: { id: 2 } })
+  })
+})
+
+describe('BO4 : versions écartées', () => {
+  it.each([
+    ['Piece Of Me (Instrumentals)', 'instrumental'],
+    ['for you (Lomond Campbell Remixes)', 'remix'],
+    ['Endure (Remixed)', 'remix'],
+    ['X (Live at Y)', 'live'],
+    ['X (Acoustic)', 'acoustic'],
+    ['X Karaoke Version', 'karaoke'],
+    ['X (Sped Up)', 'sped up'],
+    ['X (Deluxe)', 'deluxe'],
+    ['X [Expanded Edition]', 'expanded'],
+    ['X (Bonus Track Version)', 'bonus'],
+  ])('« %s » est écarté (%s)', (titre, mot) => {
+    expect(motVersion(titre, 'X')).toBe(mot)
+  })
+  it('titre sans mot de version, ou mot faisant partie du titre demandé : gardé', () => {
+    expect(motVersion('Alive', 'Alive')).toBeNull()
+    expect(motVersion('Deluxeville', 'Deluxeville')).toBeNull()
+    expect(motVersion('Live Forever', 'Live Forever')).toBeNull()
+    expect(motVersion('Laurel Hell', 'Laurel Hell')).toBeNull()
+  })
+  it('seule édition instrumentale trouvée : introuvable, avec la remarque', () => {
+    const r = choisirCandidat('Lady Wray', 'Piece of Me', [c(1, 'Piece Of Me (Instrumentals)', 'Lady Wray', 11)], true)
+    expect(r.confiance).toBe('introuvable')
+    expect(r.candidat).toBeNull()
+    expect(remarqueEcartes(r.ecartes)).toBe('édition écartée : Piece Of Me (Instrumentals) (instrumental)')
+  })
+  it('une édition simple est préférée à la version écartée', () => {
+    const r = choisirCandidat('A', 'T', [c(1, 'T (Remixed)', 'A', 6), c(2, 'T', 'A', 10)], true)
+    expect(r).toMatchObject({ confiance: 'sur', candidat: { id: 2 } })
+  })
+  it('deux éditions de même titre dont une live : plus de « choix », un seul exact', () => {
+    const r = choisirCandidat('A', 'T', [c(1, 'T (Live)', 'A', 4), c(2, 'T', 'A', 12)], true)
+    expect(r.confiance).toBe('sur')
+  })
+  it('sans l\'option, règle BO3 inchangée', () => {
+    const r = choisirCandidat('Lady Wray', 'Piece of Me', [c(1, 'Piece Of Me (Instrumentals)', 'Lady Wray', 11)])
+    expect(r).toMatchObject({ confiance: 'sur', candidat: { id: 1 } })
+    expect(r.ecartes).toBeUndefined()
+  })
+  it('aucune remarque sans écart', () => {
+    expect(remarqueEcartes(undefined)).toBe('')
+    expect(remarqueEcartes([])).toBe('')
   })
 })
 
