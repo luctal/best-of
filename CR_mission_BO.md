@@ -252,4 +252,99 @@ Non prouvé : les 3 « choix » (3349, 3437, 3459) ont retenu une édition remix
 
 Prochain geste : relecture de Luc, puis écritures en base par le chat ; git push.
 
+## Mission BO4
+
+Écran « All time » (A), affichage sur téléphone (C), morceaux de 2021 (B). Aucune écriture en base, aucun push, rien sur S3 ni AWS, aucun .xlsx dans le dépôt. Commits : 24d4346 (B), 895ee17 (A et C).
+
+### A. Écran « All time »
+Page #all-time (lien direct, bouton retour, onglet « All time » à côté d'« Année »), lecture de la vue par donnees.ts (pages de 1 000, ordre rang puis id), logique dans allTimeLogic.ts, rendu par tranches de 200 avec « Afficher la suite », en-tête collant, filtres Tout / Top 50 / Top 100, période, recherche, répartition par année, onglet « All time » dans l'export (dernier onglet, six colonnes : rang, artiste, album, année, note, centile).
+
+Banc scripts/bo4/banc.mjs (base réelle en lecture, 390 et 1100 px, 77 contrôles, tous OK). Captures et résultats complets : ~/bench_bo4/ (hors dépôt, 1,7 Mo).
+
+| Critère | Attendu | Mesuré | Verdict |
+|---|---|---|---|
+| Ouverture directe #all-time | première tranche visible | 390 px : 4,2 s ; 1100 px : 3,1 s sur serveur de développement (dont lecture de la vue 1,2 à 1,4 s) ; build de production : 1,5 à 1,9 s (3 mesures par largeur) | OK |
+| Total par défaut | 3 225 | 3 225 (390 et 1100) | OK |
+| Première tranche | 200 lignes | 200 | OK |
+| Classement atteignable | dernière ligne visible | 3 225 lignes après 16 clics, dernière visible | OK |
+| Top 50 | au moins 50 lignes, 1re Vampire Weekend « Father of The Bride » 2019 99,97 | 51 lignes (ex aequo), 1re conforme | OK |
+| The Coral « 388 » | provisoire | marque « provisoire » | OK |
+| 2006-2009 | toutes approx. | toutes marquées, 0 sans marque | OK |
+| Période 2022-2026 | ces années seulement | répartition 2026 à 2022, 888 lignes, somme de la répartition = 888 | OK |
+| Recherche Weezer | Weezer seulement | 9 lignes, 0 autre | OK |
+| Export | onglet « All time », autant de lignes que la vue | 3 225 lignes + en-tête, dernier onglet, 1re ligne rang 1 Vampire Weekend, 21 onglets par année inchangés | OK |
+| Retour du navigateur | All time, Année, retour = All time | #all-time retrouvé | OK |
+| Défilement horizontal, boutons | aucun ; >= 44 px | aucun ; aucune commande sous 44 px | OK |
+
+### C. Affichage sur téléphone
+Sous 640 px : une carte par album (ligne 1 « Artiste — Album », ligne 2 selon le format de l'année, note en gras), menu « Trier par » + « Sens », règle du rouge conservée (carte entière en bordeaux), marques conservées. À partir de 640 px : tableau, colonnes de chiffres étroites (96 px, 112 px dès 1024 px), en-têtes en texte plus petit sous 1024 px et sans chevauchement. En-tête de page : Exporter et Admin dans un même bloc qui passe à la ligne.
+
+| Critère | Attendu | Mesuré | Verdict |
+|---|---|---|---|
+| Mots coupés, 20 premières cartes de 2026 et de All time | aucun | aucun à 360 et 390 px | OK |
+| Forme des cartes | « 11 / 11 cœurs · 19,94 · juil. 2026 » ; All time « n° 1 · 2019 · centile 99,97 · note 18,70 » | conforme | OK |
+| Carte rouge | note > 10 en bordeaux | couleur différente de la carte normale | OK |
+| Tri téléphone | artiste croissant / décroissant, note décroissante | conforme | OK |
+| En-têtes à 1100 px (et 700 px) | aucun chevauchement, textes entiers | colonnes contiguës, aucun texte coupé ; artiste et album 256 px contre 112 px pour les chiffres | OK |
+| Défilement horizontal à 360, 390, 700, 1100 px | aucun | aucun (Année et All time) | OK |
+| Boutons Admin et Exporter | sans débordement, 44 px | 360 et 390 : Exporter sous les onglets, Admin à côté ; 700 et 1100 : tout sur une ligne | OK |
+
+Captures : ~/bench_bo4/annee_360.png, annee_390.png, annee_700.png, annee_1100.png (+ _tri), alltime_390_haut.png, alltime_1100_haut.png, alltime_1100_defile.png, alltime_*_weezer.png, alltime_*_c.png.
+
+### B. Morceaux de 2021
+scripts/bo3/morceaux_2022.mjs prend maintenant un fichier et une année en arguments (`node scripts/bo3/morceaux_2022.mjs [fichier.csv] [annee] [--ancienne-regle]`). Les éditions dont le titre Deezer contient instrumental, remix / remixes / remixed, live, acoustic, karaoke, sped up, deluxe, expanded ou bonus sont écartées (une ligne « édition écartée : titre (mot) » dans la remarque) ; si c'est la seule trouvée, la ligne est « introuvable ». Choix de lecture : un mot qui figure dans le titre demandé n'écarte pas (un album qui s'appelle « Live Forever » reste valable).
+
+| Critère | Attendu | Mesuré | Verdict |
+|---|---|---|---|
+| morceaux_2021.csv | 230 lignes | 230 lignes, 230 id uniques | OK |
+| Confiance | décompte | sur 156, choix 31, approche 19, introuvable 24 | OK |
+| Version écartée retenue | aucune | 0 (41 remarques « édition écartée ») | OK |
+| coeurs > nb_tracks | signalé | 0 ligne | OK |
+| 2022, règle BO3 (`--ancienne-regle`) | inchangé | 12 lignes, les 8 « introuvable » et les 4 autres identiques à morceaux_2022_bis.csv ; les 4 lignes absentes (3337, 3350, 3453, 3455) ont été écrites en base depuis BO3 bis | OK |
+| 2022, règle BO4 | pièges BO3 corrigés | Lady Wray : 12 morceaux, sur ; Kathryn Joseph : 11, sur ; Special Interest : 11, sur | OK |
+| Fichiers 2022 du dépôt | non touchés | git : inchangés | OK |
+
+5 exemples « sur » (id ; artiste ; album ; nb_tracks ; cœurs) :
+- 2980 ; Misophone ; And so Sinks the Sun on a Burning Sea ; 11 ; 9
+- 2981 ; Francis Lung ; Miracle ; 13 ; 9
+- 2982 ; Iosonouncane ; IRA ; 17 ; 9
+- 2983 ; Kunzite ; Visuals ; 14 ; 9
+- 2985 ; E.VAX ; E.VAX ; 12 ; 9
+
+Lignes « approche » (19 ; id ; artiste ; album ; cœurs ; titre Deezer ; artiste Deezer ; nb_tracks) :
+- 2999 ; Sufjan Stevens & Angelo de Augustine ; A Beginner's Mind ; 8 ; A Beginner's Mind ; Sufjan Stevens ; 14
+- 3012 ; Apollo Brown, Che Noir ; As God Intended ; 7 ; As God Intended ; Apollo Brown ; 14
+- 3026 ; Nick Cave, Warren Ellis ; CARNAGE ; 6 ; CARNAGE ; Nick Cave ; 8 (écarté : Australian Carnage Live)
+- 3029 ; MAGENTA ; Monogramme ; 6 ; Monogramme ; Magenta Club ; 16
+- 3032 ; L'Orange, Namir Blade ; Imaginary Everything ; 6 ; Imaginary Everything ; L'Orange ; 13
+- 3058 ; Clara Luciani ; Coeur ; 5 ; Coeur Encore ; Clara Luciani ; 15
+- 3072 ; Bruno Mars, Anderson .Paak, Silk Sonic ; An Evening With Silk Sonic ; 5 ; idem ; Bruno Mars ; 10
+- 3098 ; Neil Young & the Crazy Horse ; Barn ; 4 ; Barn ; Neil Young ; 10
+- 3099 ; James Yorkston, The Second Hand Orchestra ; The Wide, Wide River ; 3 ; idem ; James Yorkston ; 8
+- 3126 ; Dodos ; Grizzly Peak ; 3 ; Grizzly Peak ; The Dodos ; 10
+- 3148 ; Barbagallo, Baptiste W. Hamon ; Barbaghamon ; 2 ; Barbaghamon ; Barbagallo ; 7
+- 3150 ; Bill Callahan, Bonnie 'Prince' Billy ; Blind Date Party ; 2 ; idem ; Bill Callahan ; 19
+- 3152 ; 21 Savage, Metro Boomin ; SAVAGE MODE II ; 1 ; idem ; 21 Savage ; 15
+- 3153 ; Denzel Curry, Kenny Beats ; UNLOCKED ; 1 ; UNLOCKED 1.5 ; Denzel Curry ; 8 (écarté : UNLOCKED Instrumental)
+- 3170 ; RICHARD DAWSON, Circle ; Henki ; 1 ; Henki ; RICHARD DAWSON ; 7
+- 3171 ; Big Boi, Sleepy Brown ; Big Sleepover ; 1 ; idem ; Big Boi ; 15
+- 3174 ; Stove God Cooks, Roc Marciano ; Reasonable Drought ; 0 ; idem ; Stove God Cooks ; 12
+- 3185 ; Zo! Tall Black Guy ; Abstractions ; 0 ; Abstractions ; Zo! ; 9 (écarté : Deluxe)
+- 3191 ; Joao Donato, Ali Shaheed Muhammad, Adrian Younge ; João Donato JID007 ; 0 ; idem ; João Donato ; 9
+
+Lignes « introuvable » (24 ; id ; artiste ; album ; cœurs) :
+2984 Emily Loizeau, Silent, 9 ; 2989 Apollo Brown, Stalley, Blacklight, 9 ; 2990 Philippe Cohen Solal, Mike Lindsay, Adam Glover, Outside, 8 ; 2991 La Femme, Paradigme, 8 ; 3004 Lana Del Rey, Blue Banister, 8 ; 3006 Julie Armanet, Brûler le Feu, 8 ; 3016 TORRES, Thistier, 7 ; 3025 VA, Record Kicks Funk Sides Vol. 2, 6 ; 3031 Le SuperHomard, Maxwell Farrington, Once, 6 ; 3033 NOV3L, Non Fiction, 6 ; 3034 Jaromil Sabor, Mout Vision, 6 ; 3054 E.R. Jurken, I Stand Corrected, 5 ; 3067 The Liminanas & Laurent Garnier, De Pellicula, 5 ; 3078 Rats On Rafts, Excerpts From Chapter 3, 4 ; 3081 Jay-Jay Johansson, Rorschach Test, 4 ; 3095 Neil Francis, Changes, 4 ; 3111 VA, Vinyl Junkie Thangs, 3 ; 3114 VA, Bills & Aches & Blues, 3 ; 3138 Son Lux, Tomorrow III, 2 ; 3140 Il est Vilaine, Les Mystère de Lorient, 2 ; 3143 Perturbator, Lustful Sacraments, 2 ; 3196 Venus, Upper Wild, 0 ; 3208 Gustav, Audio Drag for Ego Slobs, 0 ; 3209 Earl Sweetshirt, SICK!, 3.
+
+### Contrôles
+| Contrôle | Résultat |
+|---|---|
+| Tests Vitest | 144 verts (11 fichiers) |
+| Mutations | scripts/mutations_bo4.sh : 20 sur 20 mordent (après renforcement de 3 tests qui ne mordaient pas : tri par rang, 2009 traité comme récent, morceaux affichés) ; mutations_bo3b.sh : 4 sur 4 mordent |
+| Build | `npm run build` sans avertissement |
+| Secrets | controle_secrets.sh : rien trouvé |
+
+Non prouvé : la « première tranche » mesurée inclut la lecture complète de la vue (3 225 lignes en 4 pages), car l'écran charge tout avant d'afficher ; les temps de production viennent de vite preview en local, pas de GitHub Pages. Les 31 « choix » et 19 « approche » de 2021 restent à relire par Luc avant écriture en base (ex. 3058 Coeur / Coeur Encore, 3153 UNLOCKED / UNLOCKED 1.5, 3029 MAGENTA / Magenta Club). Les anciens bancs bo2c, bo2f et bo3 visaient le tableau à 390 px et ne sont plus valables sur téléphone (cartes).
+
+Prochain geste : relecture de Luc, écritures en base par le chat (morceaux 2021 et 2022 restants), puis git push.
+
 cd ~/best-of && git push
