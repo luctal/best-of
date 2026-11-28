@@ -24,4 +24,15 @@ describe('classeur Excel relu par exceljs', () => {
     expect(ws.getRow(3).getCell(1).font?.color?.argb).toBeUndefined()
     expect(wb.getWorksheet('2006')!.getRow(2).getCell(1).value).toBe(1)
   })
+  it('onglet « All time » ajouté en dernier, autant de lignes que la vue, onglets par année inchangés', async () => {
+    const vue = [1, 2, 3].map((i) => ({ id: i, annee: 2019, artiste: 'X' + i, album: 'Y', note: 10 - i, centile: 99 - i, rang_all_time: i, approximatif: false, provisoire: false }))
+    const buf = await classeur([alb({ artiste: 'Phoebe', note: 6.72 })], vue)
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(buf)
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['2026', 'All time'])
+    const ws = wb.getWorksheet('All time')!
+    expect(ws.rowCount).toBe(4)
+    expect(ws.getRow(2).getCell(1).value).toBe(1)
+    expect(ws.getRow(2).getCell(6).value).toBe(98)
+  })
 })

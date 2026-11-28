@@ -1,6 +1,7 @@
 // Contenu de l'export Excel : un onglet par année, colonnes comme à l'écran. Sans bibliothèque, sans DOM.
-import { colonnesPourAnnee, trier, triParDefaut, valeurCellule, ligneRouge, type Colonne } from './anneeLogic'
-import type { Album } from './types'
+import { trierParRang } from './allTimeLogic'
+import { colonnesPourAnnee, trier, triParDefaut, valeurCellule, ligneRouge } from './anneeLogic'
+import type { Album, LigneAllTime } from './types'
 
 export type CelluleExport = string | number | Date | null
 
@@ -9,9 +10,14 @@ export interface LigneExport {
   rouge: boolean
 }
 
+export interface ColonneExport {
+  cle: string
+  titre: string
+}
+
 export interface OngletExport {
   nom: string
-  colonnes: Colonne[]
+  colonnes: ColonneExport[]
   lignes: LigneExport[]
 }
 
@@ -34,4 +40,23 @@ export function ongletsExport(albums: readonly Album[]): OngletExport[] {
       }))
       return { nom: String(annee), colonnes, lignes }
     })
+}
+
+// BO4 : onglet « All time », mêmes colonnes que l'écran (rang, artiste, album, année, note, centile), trié par rang.
+export const NOM_ONGLET_ALL_TIME = 'All time'
+export const COLONNES_ALL_TIME: ColonneExport[] = [
+  { cle: 'rang', titre: 'Rang' },
+  { cle: 'artiste', titre: 'Artiste' },
+  { cle: 'album', titre: 'Album' },
+  { cle: 'annee', titre: 'Année' },
+  { cle: 'note', titre: 'Note' },
+  { cle: 'centile', titre: 'Centile' },
+]
+
+export function ongletAllTime(lignes: readonly LigneAllTime[]): OngletExport {
+  return {
+    nom: NOM_ONGLET_ALL_TIME,
+    colonnes: COLONNES_ALL_TIME,
+    lignes: trierParRang(lignes).map((l) => ({ rouge: false, valeurs: [l.rang_all_time, l.artiste, l.album, l.annee, l.note, l.centile] })),
+  }
 }

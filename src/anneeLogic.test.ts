@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anneesDisponibles, basculerTri, colonnesPourAnnee, ligneRouge, texteCellule, trier, triParDefaut } from './anneeLogic'
+import { anneesDisponibles, basculerTri, carteAlbum, colonnesPourAnnee, ligneRouge, texteCellule, trier, triNaturel, triParDefaut } from './anneeLogic'
 import type { Album } from './types'
 
 let n = 0
@@ -75,5 +75,35 @@ describe('ligne rouge', () => {
 describe('années', () => {
   it('toutes, la plus récente d\'abord, sans doublon', () => {
     expect(anneesDisponibles([2006, 2026, 2006, 2010])).toEqual([2026, 2010, 2006])
+  })
+})
+
+describe('carte d\u2019album sur téléphone', () => {
+  const texte = (a: Album) => carteAlbum(a).segments.map((g) => g.texte).join(' \u00b7 ')
+  it('2022 et après : « 9 / 11 cœurs · 19,94 · juil. 2026 », note en gras', () => {
+    const c = carteAlbum(alb({ artiste: 'The Coral', album: '388', coeurs: 9, morceaux: 11, note: 19.9431, date_ecoute: '2026-07-01' }))
+    expect(c.titre).toBe('The Coral \u2014 388')
+    expect(c.segments.map((g) => g.texte).join(' \u00b7 ')).toBe('9 / 11 c\u0153urs \u00b7 19,94 \u00b7 juil. 2026')
+    expect(c.segments.filter((g) => g.gras).map((g) => g.texte)).toEqual(['19,94'])
+  })
+  it('2010-2020 : « 16,25 · oct. 2011 »', () => {
+    expect(texte(alb({ annee: 2011, note: 16.25, date_ecoute: '2011-10-01' }))).toBe('16,25 \u00b7 oct. 2011')
+  })
+  it('2021 : cœurs seuls, sans note', () => {
+    expect(texte(alb({ annee: 2021, coeurs: 7, morceaux: null, note: null, date_ecoute: '2021-03-01' }))).toBe('7 c\u0153urs \u00b7 mars 2021')
+  })
+  it('2006-2007 : « rang 3 » ; 2008-2009 : plus « 5 adorés · 4 pas mal »', () => {
+    expect(texte(alb({ annee: 2006, album: null, rang_historique: 3, note: null, date_ecoute: null }))).toBe('rang 3')
+    expect(carteAlbum(alb({ annee: 2006, album: null, artiste: 'Beirut', rang_historique: 3 })).titre).toBe('Beirut')
+    expect(texte(alb({ annee: 2009, rang_historique: 2, donnees_brutes: { titres_adores: 1, titres_pas_mal: 2 }, note: null }))).toBe('rang 2 \u00b7 1 ador\u00e9 \u00b7 2 pas mal')
+    expect(texte(alb({ annee: 2008, rang_historique: 3, donnees_brutes: { titres_adores: 5, titres_pas_mal: 4 }, note: null }))).toBe('rang 3 \u00b7 5 ador\u00e9s \u00b7 4 pas mal')
+  })
+  it('valeurs absentes : segments omis', () => {
+    expect(texte(alb({ annee: 2015, note: null, date_ecoute: null }))).toBe('')
+  })
+  it('ordre naturel du tri : texte croissant, nombre décroissant', () => {
+    expect(triNaturel('artiste')).toEqual({ cle: 'artiste', sens: 'asc' })
+    expect(triNaturel('note')).toEqual({ cle: 'note', sens: 'desc' })
+    expect(triNaturel('rang')).toEqual({ cle: 'rang', sens: 'asc' })
   })
 })

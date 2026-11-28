@@ -82,6 +82,46 @@ export function basculerTri(actuel: Tri, cle: CleColonne): Tri {
   return { cle, sens: C[cle].nombre && cle !== 'rang' ? 'desc' : 'asc' }
 }
 
+// Ordre naturel d'une colonne (le même que le premier clic sur son en-tête).
+export const triNaturel = (cle: CleColonne): Tri => ({ cle, sens: C[cle].nombre && cle !== 'rang' ? 'desc' : 'asc' })
+
+// Carte d'album sur téléphone (BO4) : ligne 1 « Artiste — Album », ligne 2 en segments selon le format de l'année.
+export interface SegmentCarte {
+  texte: string
+  gras?: boolean
+}
+
+export interface Carte {
+  titre: string
+  segments: SegmentCarte[]
+}
+
+export function carteAlbum(a: Album): Carte {
+  const titre = a.album ? `${a.artiste} \u2014 ${a.album}` : a.artiste
+  const s: SegmentCarte[] = []
+  const ajouter = (texte: string | null, gras = false) => {
+    if (texte !== null && texte !== '') s.push(gras ? { texte, gras } : { texte })
+  }
+  const rang = a.rang_historique === null ? null : `rang ${a.rang_historique}`
+  const mois = texteCellule(a, 'mois')
+  if (a.annee <= 2007) ajouter(rang)
+  else if (a.annee <= 2009) {
+    ajouter(rang)
+    const ad = nombreBrut(a, 'titres_adores')
+    const pm = nombreBrut(a, 'titres_pas_mal')
+    if (ad !== null) ajouter(`${ad} ador\u00e9${ad > 1 ? 's' : ''}`)
+    if (pm !== null) ajouter(`${pm} pas mal`)
+  } else if (a.annee <= 2020) {
+    ajouter(texteCellule(a, 'note'), true)
+    ajouter(mois)
+  } else {
+    if (a.coeurs !== null) ajouter(a.morceaux !== null ? `${a.coeurs} / ${a.morceaux} c\u0153urs` : `${a.coeurs} c\u0153ur${a.coeurs > 1 ? 's' : ''}`)
+    if (a.annee > 2021) ajouter(texteCellule(a, 'note'), true)
+    ajouter(mois)
+  }
+  return { titre, segments: s }
+}
+
 // Valeurs absentes toujours en dernier, quel que soit le sens.
 export function trier(albums: readonly Album[], tri: Tri): Album[] {
   const f = tri.sens === 'asc' ? 1 : -1

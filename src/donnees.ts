@@ -1,6 +1,7 @@
 // Lectures publiques de la base (clé publique, lignes supprimées masquées par la base). Impur : réseau.
 import { supabase } from './supabase'
-import type { Album, AlbumLeger } from './types'
+import { versLigneAllTime } from './allTimeLogic'
+import type { Album, AlbumLeger, LigneAllTime } from './types'
 
 const TAILLE_PAGE = 1000
 
@@ -64,4 +65,20 @@ export async function chargerMeilleurs(): Promise<Record<number, number>> {
     if (v !== null) m[Number(r.annee)] = v
   }
   return m
+}
+
+// Vue publique classement_all_time : lue en pages de 1000, ordre stable (rang puis id). Centile et rang calculés par la base.
+export async function chargerAllTime(): Promise<LigneAllTime[]> {
+  const sortie: LigneAllTime[] = []
+  for (let debut = 0; ; debut += TAILLE_PAGE) {
+    const { data, error } = await supabase
+      .from('classement_all_time')
+      .select('id,annee,artiste,album,note,centile,rang_all_time,approximatif,provisoire')
+      .order('rang_all_time')
+      .order('id')
+      .range(debut, debut + TAILLE_PAGE - 1)
+    if (error) throw new Error(error.message)
+    sortie.push(...(data as unknown as Record<string, unknown>[]).map(versLigneAllTime))
+    if (data.length < TAILLE_PAGE) return sortie
+  }
 }

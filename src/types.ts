@@ -16,3 +16,16 @@ export interface Album {
 }
 
 export type AlbumLeger = Pick<Album, 'id' | 'annee' | 'artiste' | 'album' | 'deezer_album_id' | 'format_source'>
+
+// Une ligne de la vue publique classement_all_time (BO4).
+export interface LigneAllTime {
+  id: number
+  annee: number
+  artiste: string
+  album: string | null
+  note: number | null
+  centile: number
+  rang_all_time: number
+  approximatif: boolean
+  provisoire: boolean
+}

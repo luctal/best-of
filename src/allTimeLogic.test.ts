@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest'
+import { anneesPresentes, detailCarteAllTime, estAdresseAllTime, filtrer, FILTRES_VIDES, formaterCentile, formaterEntier, marques, nomAlbum, repartition, resteAAfficher, simplifier, texteTotal, trancheSuivante, trierParRang, versLigneAllTime } from './allTimeLogic'
+import type { LigneAllTime } from './types'
+
+let n = 0
+const l = (p: Partial<LigneAllTime>): LigneAllTime => ({ id: ++n, annee: 2019, artiste: 'A', album: 'B', note: 10, centile: 50, rang_all_time: 100, approximatif: false, provisoire: false, ...p })
+
+const jeu = [
+  l({ artiste: 'Vampire Weekend', album: 'Father of The Bride', annee: 2019, rang_all_time: 1, centile: 99.97 }),
+  l({ artiste: 'Beyoncé', album: 'Lemonade', annee: 2016, rang_all_time: 2 }),
+  l({ artiste: 'Weezer', album: 'Weezer (Blue Album)', annee: 2010, rang_all_time: 50 }),
+  l({ artiste: 'Weezer', album: 'Pacific Daydream', annee: 2022, rang_all_time: 50 }),
+  l({ artiste: 'The Coral', album: '388', annee: 2026, rang_all_time: 51, provisoire: true }),
+  l({ artiste: 'Beirut', album: null, annee: 2006, rang_all_time: 100, approximatif: true, note: null }),
+  l({ artiste: 'Z', album: 'Y', annee: 2008, rang_all_time: 101 }),
+]
+
+describe('filtrer', () => {
+  it('sans filtre : tout', () => expect(filtrer(jeu, FILTRES_VIDES)).toHaveLength(7))
+  it('Top 50 : rang <= 50, ex aequo gardés (au moins 50 lignes en vrai)', () => {
+    expect(filtrer(jeu, { ...FILTRES_VIDES, top: 50 }).map((x) => x.rang_all_time)).toEqual([1, 2, 50, 50])
+  })
+  it('Top 100 : rang 100 inclus, 101 exclu', () => {
+    const r = filtrer(jeu, { ...FILTRES_VIDES, top: 100 }).map((x) => x.rang_all_time)
+    expect(r).toContain(100)
+    expect(r).not.toContain(101)
+  })
+  it('période : bornes incluses, de/a inversés tolérés, une seule borne possible', () => {
+    expect(filtrer(jeu, { ...FILTRES_VIDES, de: 2022, a: 2026 }).map((x) => x.annee).sort()).toEqual([2022, 2026])
+    expect(filtrer(jeu, { ...FILTRES_VIDES, de: 2026, a: 2022 }).map((x) => x.annee).sort()).toEqual([2022, 2026])
+    expect(filtrer(jeu, { ...FILTRES_VIDES, de: 2022, a: null })).toHaveLength(2)
+    expect(filtrer(jeu, { ...FILTRES_VIDES, de: null, a: 2008 }).map((x) => x.annee).sort()).toEqual([2006, 2008])
+  })
+  it('recherche : artiste ou album, sans accents ni casse, tous les mots', () => {
+    expect(filtrer(jeu, { ...FILTRES_VIDES, recherche: 'weezer' })).toHaveLength(2)
+    expect(filtrer(jeu, { ...FILTRES_VIDES, recherche: 'BEYONCE' })).toHaveLength(1)
+    expect(filtrer(jeu, { ...FILTRES_VIDES, recherche: 'blue weezer' })).toHaveLength(1)
+    expect(filtrer(jeu, { ...FILTRES_VIDES, recherche: 'lemonade' })).toHaveLength(1)
+    expect(filtrer(jeu, { ...FILTRES_VIDES, recherche: '   ' })).toHaveLength(7)
+  })
+  it('filtres combinés ; le rang reste celui de la vue', () => {
+    const r = filtrer(jeu, { top: 50, de: 2020, a: null, recherche: 'weezer' })
+    expect(r).toHaveLength(1)
+    expect(r[0].rang_all_time).toBe(50)
+  })
+})
+
+describe('tri, années, répartition', () => {
+  it('trierParRang : rang puis id', () => {
+    const t = trierParRang([jeu[3], jeu[0], jeu[2]])
+    expect(t.map((x) => x.id)).toEqual([jeu[0].id, jeu[2].id, jeu[3].id])
+    const inverse = trierParRang([l({ id: 1, rang_all_time: 9 }), l({ id: 2, rang_all_time: 3 })])
+    expect(inverse.map((x) => x.id)).toEqual([2, 1])
+  })
+  it('anneesPresentes croissantes', () => expect(anneesPresentes(jeu)).toEqual([2006, 2008, 2010, 2016, 2019, 2022, 2026]))
+  it('répartition : récentes d\'abord, comptes exacts', () => {
+    expect(repartition([...jeu, l({ annee: 2019 })]).slice(0, 2)).toEqual([{ annee: 2026, n: 1 }, { annee: 2022, n: 1 }])
+    expect(repartition([...jeu, l({ annee: 2019 })]).find((r) => r.annee === 2019)?.n).toBe(2)
+    expect(repartition([])).toEqual([])
+  })
+})
+
+describe('tranches', () => {
+  it('suivante : +200, plafonnée au total', () => {
+    expect(trancheSuivante(200, 3225)).toBe(400)
+    expect(trancheSuivante(3200, 3225)).toBe(3225)
+    expect(trancheSuivante(200, 50)).toBe(50)
+  })
+  it('reste', () => {
+    expect(resteAAfficher(200, 3225)).toBe(3025)
+    expect(resteAAfficher(300, 100)).toBe(0)
+  })
+})
+
+describe('formats', () => {
+  it('centile à la française', () => {
+    expect(formaterCentile(99.97)).toBe('99,97')
+    expect(formaterCentile(50)).toBe('50,00')
+    expect(formaterCentile(0.5)).toBe('0,50')
+  })
+  it('entier avec espace insécable', () => {
+    expect(formaterEntier(3225)).toBe('3 225')
+    expect(formaterEntier(999)).toBe('999')
+    expect(formaterEntier(1234567)).toBe('1 234 567')
+  })
+  it('total : brut, ou filtré sur total', () => {
+    expect(texteTotal(3225, 3225)).toBe('3 225 albums')
+    expect(texteTotal(1, 1)).toBe('1 album')
+    expect(texteTotal(120, 3225)).toBe('120 albums sur 3 225')
+    expect(texteTotal(0, 3225)).toBe('0 album sur 3 225')
+  })
+  it('nom et marques', () => {
+    expect(nomAlbum({ artiste: 'A', album: 'B' })).toBe('A — B')
+    expect(nomAlbum({ artiste: 'A', album: null })).toBe('A')
+    expect(marques({ provisoire: true, approximatif: false })).toEqual(['provisoire'])
+    expect(marques({ provisoire: false, approximatif: true })).toEqual(['approx.'])
+    expect(marques({ provisoire: false, approximatif: false })).toEqual([])
+  })
+  it('détail de carte : rang, année, centile, note en gras ; sans note, pas de note', () => {
+    expect(detailCarteAllTime(l({ rang_all_time: 12, annee: 2019, centile: 99.74, note: 16.25 }))).toEqual([{ texte: 'n° 12' }, { texte: '2019' }, { texte: 'centile 99,74' }, { texte: 'note 16,25', gras: true }])
+    expect(detailCarteAllTime(l({ note: null })).map((s) => s.texte).join(' ')).not.toContain('note')
+  })
+  it('simplifier', () => expect(simplifier('  Beyoncé ')).toBe('beyonce'))
+})
+
+describe('lecture de la vue et lien direct', () => {
+  it('numeric en texte, booléens stricts', () => {
+    const r = versLigneAllTime({ id: 5, annee: '2019', artiste: 'X', album: null, note: '18.69', centile: '99.97', rang_all_time: '1', approximatif: false, provisoire: true })
+    expect(r).toEqual({ id: 5, annee: 2019, artiste: 'X', album: null, note: 18.69, centile: 99.97, rang_all_time: 1, approximatif: false, provisoire: true })
+    expect(versLigneAllTime({ id: 1, annee: 2006, artiste: 'X', note: null, centile: 1, rang_all_time: 3, approximatif: null, provisoire: undefined }).approximatif).toBe(false)
+  })
+  it('adresse #all-time', () => {
+    expect(estAdresseAllTime('#all-time')).toBe(true)
+    expect(estAdresseAllTime('')).toBe(false)
+    expect(estAdresseAllTime('#annee')).toBe(false)
+  })
+})

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { anneesARecalculer, saisieDepuis, valider, type Saisie } from './adminLogic'
 import type { Api } from './adminApi'
-import { basculerTri, colonnesPourAnnee, ligneRouge, texteCellule, trier, triParDefaut, type Tri } from './anneeLogic'
+import { basculerTri, carteAlbum, colonnesPourAnnee, ligneRouge, texteCellule, trier, triNaturel, triParDefaut, type Tri } from './anneeLogic'
 import { chargerAnnee } from './donnees'
 import { traduireErreur } from './erreursLogic'
 import type { Album } from './types'
+import { useEtroit } from './useEtroit'
 
 interface Props {
   annee: number
@@ -21,6 +22,7 @@ export function Annee({ annee, meilleurs, api, surChange }: Props) {
   const [erreur, setErreur] = useState<string | null>(null)
   const [tri, setTri] = useState<Tri>(() => triParDefaut(annee))
   const [edition, setEdition] = useState<Album | null>(null)
+  const etroit = useEtroit()
 
   const charger = useCallback(() => {
     chargerAnnee(annee).then(
@@ -47,39 +49,87 @@ export function Annee({ annee, meilleurs, api, surChange }: Props) {
   return (
     <section>
       <p className="mb-2 text-sm" data-testid="nombre-albums">{albums.length} albums</p>
-      <table className="w-full table-fixed border-collapse text-sm sm:text-base" data-testid="tableau-annee">
-        <thead>
-          <tr className="text-left">
-            {colonnes.map((c) => (
-              <th key={c.cle} className={`border-b border-sage p-0 ${c.cle === 'rang' ? 'w-12' : ''} ${c.nombre && c.cle !== 'rang' ? 'w-[4.25rem] sm:w-24' : ''} ${c.cle === 'mois' ? 'w-[4.75rem] sm:w-28' : ''}`} aria-sort={tri.cle === c.cle ? (tri.sens === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                <button type="button" className="min-h-11 w-full px-1 text-left font-titre font-semibold sm:px-2" onClick={() => setTri((t) => basculerTri(t, c.cle))}>
-                  {c.titre}{tri.cle === c.cle ? (tri.sens === 'asc' ? ' ▲' : ' ▼') : ''}
-                </button>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {lignes.map((a) => {
-            const rouge = ligneRouge(a)
-            return (
-              <tr
-                key={a.id}
-                data-rouge={rouge ? 'oui' : 'non'}
-                className={`border-b border-mist ${rouge ? 'bg-rose/40 font-semibold text-bordeaux' : ''} ${api ? 'cursor-pointer hover:bg-fond-2' : ''}`}
-                {...(api ? { role: 'button', tabIndex: 0, onClick: () => setEdition(a), onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && setEdition(a) } : {})}
-              >
-                {colonnes.map((c, i) => (
-                  <td key={c.cle} className={`break-words px-1 py-2 align-top sm:px-2 ${c.nombre ? 'tabular-nums' : ''}`}>
-                    {texteCellule(a, c.cle)}
-                    {i === 0 && a.a_verifier && <span className="ml-1 text-xs font-normal text-ambre" data-testid="a-verifier">à vérifier</span>}
-                  </td>
-                ))}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+      {etroit ? (
+        <>
+          <div className="mb-3 grid grid-cols-2 gap-2">
+            <label className="block text-sm font-semibold">
+              Trier par
+              <select className="mt-1 min-h-11 w-full rounded-lg border border-sage bg-fond px-2 text-base" data-testid="tri-cle" value={tri.cle} onChange={(e) => setTri(triNaturel(e.target.value as Tri['cle']))}>
+                {colonnes.map((c) => <option key={c.cle} value={c.cle}>{c.titre}</option>)}
+              </select>
+            </label>
+            <label className="block text-sm font-semibold">
+              Sens
+              <select className="mt-1 min-h-11 w-full rounded-lg border border-sage bg-fond px-2 text-base" data-testid="tri-sens" value={tri.sens} onChange={(e) => setTri({ ...tri, sens: e.target.value as Tri['sens'] })}>
+                <option value="asc">Croissant</option>
+                <option value="desc">Décroissant</option>
+              </select>
+            </label>
+          </div>
+          <ul className="space-y-2" data-testid="cartes-annee">
+            {lignes.map((a) => {
+              const rouge = ligneRouge(a)
+              const c = carteAlbum(a)
+              return (
+                <li
+                  key={a.id}
+                  data-rouge={rouge ? 'oui' : 'non'}
+                  data-carte
+                  className={`rounded-lg border px-3 py-2 ${rouge ? 'border-bordeaux bg-rose/40 text-bordeaux' : 'border-mist'} ${api ? 'cursor-pointer' : ''}`}
+                  {...(api ? { role: 'button', tabIndex: 0, onClick: () => setEdition(a), onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && setEdition(a) } : {})}
+                >
+                  <p className="break-words font-semibold" data-nom>
+                    {c.titre}
+                    {a.a_verifier && <span className="ml-1 text-xs font-normal text-ambre" data-testid="a-verifier">à vérifier</span>}
+                  </p>
+                  <p className="mt-0.5 text-sm tabular-nums">
+                    {c.segments.map((g, i) => (
+                      <span key={i}>
+                        {i > 0 && ' \u00b7 '}
+                        {g.gras ? <strong>{g.texte}</strong> : g.texte}
+                      </span>
+                    ))}
+                  </p>
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      ) : (
+        <table className="w-full table-fixed border-collapse text-base" data-testid="tableau-annee">
+          <thead>
+            <tr className="text-left">
+              {colonnes.map((c) => (
+                <th key={c.cle} className={`overflow-hidden border-b border-sage p-0 ${c.cle === 'rang' ? 'w-16' : ''} ${c.nombre && c.cle !== 'rang' ? 'w-24 lg:w-28' : ''} ${c.cle === 'mois' ? 'w-28 lg:w-32' : ''}`} aria-sort={tri.cle === c.cle ? (tri.sens === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button type="button" className="min-h-11 w-full truncate whitespace-nowrap px-2 text-left font-titre text-sm font-semibold lg:text-base" onClick={() => setTri((t) => basculerTri(t, c.cle))}>
+                    {c.titre}{tri.cle === c.cle ? (tri.sens === 'asc' ? ' ▲' : ' ▼') : ''}
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {lignes.map((a) => {
+              const rouge = ligneRouge(a)
+              return (
+                <tr
+                  key={a.id}
+                  data-rouge={rouge ? 'oui' : 'non'}
+                  className={`border-b border-mist ${rouge ? 'bg-rose/40 font-semibold text-bordeaux' : ''} ${api ? 'cursor-pointer hover:bg-fond-2' : ''}`}
+                  {...(api ? { role: 'button', tabIndex: 0, onClick: () => setEdition(a), onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && setEdition(a) } : {})}
+                >
+                  {colonnes.map((c, i) => (
+                    <td key={c.cle} className={`break-words px-2 py-2 align-top ${c.nombre ? 'tabular-nums' : ''}`}>
+                      {texteCellule(a, c.cle)}
+                      {i === 0 && a.a_verifier && <span className="ml-1 text-xs font-normal text-ambre" data-testid="a-verifier">à vérifier</span>}
+                    </td>
+                  ))}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
       {api && edition && (
         <Edition
           ligne={edition}
