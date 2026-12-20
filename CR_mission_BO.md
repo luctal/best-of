@@ -348,3 +348,50 @@ Non prouvé : la « première tranche » mesurée inclut la lecture complète de
 Prochain geste : relecture de Luc, écritures en base par le chat (morceaux 2021 et 2022 restants), puis git push.
 
 cd ~/best-of && git push
+
+## Mission BO5
+
+Recherche artiste / album sur l'écran Année (niveau B). Aucune écriture en base, aucun geste C, aucun push. Dépôt ~/best-of, main : le dernier commit au départ était f606cc3 (BO4), aucun autre commit depuis. Identité git : luctal. Commit : 37e38e6. Section sans « Pièges connus » propre : les trois pièges de l'ordre ont été traités (voir ci-dessous).
+
+### Lecture (étape 1)
+- L'écran Année ne charge qu'une année (`chargerAnnee`) ; la recherche All time filtre en mémoire la vue `classement_all_time` (3 225 lignes), sans rang par année.
+- Choix : une lecture dédiée de la table `albums` (colonnes id, annee, artiste, album, note, rang_historique, a_verifier ; 4 175 lignes, 5 pages de 1 000), lancée à la première frappe, gardée en mémoire (`chargerIndexRecherche`). Rang dans l'année : rang_historique pour 2006-2009 ; ensuite rang par note décroissante, ex aequo au même rang ; sans note, pas de rang.
+- Les marques « provisoire » et « approx. » n'existent que dans la vue All time, pas dans `albums` : les résultats portent « à vérifier » comme l'écran Année.
+
+### Logique et écran
+- allTimeLogic.ts : `motsRecherche`, `texteRecherche`, `contientTousLesMots` (partagés : `filtrer` d'All time les utilise, aucun changement visible), `rechercheActive` (≥ 2 caractères), `construireIndex`, `rechercher` (année décroissante, rang, id), `detailCarteRecherche`.
+- annee.tsx : zone « Rechercher un artiste ou un album » sous le choix de l'année, bouton « Effacer », délai de frappe 200 ms, résultats à la place du classement (« 9 albums » en haut ; cartes sous 640 px, tableau au-dessus ; rouge si note > 10 ; « Aucun album trouvé »). Toucher un résultat : ouvre l'année, efface la recherche, fait défiler jusqu'à l'album et le surligne 4 s. Changer d'année par la liste efface aussi la recherche. Un caractère : pas de recherche, classement affiché.
+- Deux défauts trouvés par les tests et le banc, corrigés : (1) `simplifier` ne décomposait pas « œ » : « coeur » ne trouvait pas « Cœur » (désormais œ → oe, æ → ae, aussi pour la recherche d'All time) ; (2) le surlignage ne s'éteignait jamais (minuteur annulé par le rendu suivant), désormais dans un effet à part.
+- Constat : en base, l'album de Clara Luciani 2021 s'écrit « Coeur » (sans ligature). « coeur » et « cœur » le trouvent tous deux.
+
+### Banc (scripts/bo5/banc.mjs, base réelle en lecture, vite preview, 360 / 390 / 1100 px)
+Résultats complets : ~/bench_bo5/resultats.md ; captures : ~/bench_bo5/*.png (hors dépôt, 784 Ko). 57 contrôles, tous OK.
+
+Requête de référence : `GET /rest/v1/albums?select=id,annee,artiste,album&artiste=ilike.*weezer*` (et la même avec `or=(artiste.ilike.*weezer*,album.ilike.*weezer*)`).
+
+| Critère | Attendu | Mesuré (360 / 390 / 1100) | Verdict |
+|---|---|---|---|
+| « weezer » : nombre | 9 (lignes de la base dont l'artiste contient weezer ; 9 aussi avec l'album) | 9 / 9 / 9, mêmes identifiants que la base | OK |
+| « weezer » : années | décroissantes | 2026, 2022, 2019, 2017, 2016, 2015, 2014, 2010, 2008 | OK |
+| « coeur » | Clara Luciani 2021 | trouvé aux 3 largeurs ; « CŒUR » aussi | OK |
+| Artiste de 2006-2007 | trouvé | Beirut : 2007 rang 6 (et 2006) | OK |
+| Toucher un résultat d'une autre année (Weezer 2008) | année 2008 ouverte, album visible et surligné, recherche vidée | oui aux 3 largeurs ; surlignage éteint ensuite | OK |
+| Effacer | retour au classement de l'année d'avant | année 2026, 138 albums, mêmes premières lignes | OK |
+| Aucun résultat / 1 caractère | « Aucun album trouvé » / classement | conforme | OK |
+| Rouge si note > 10 | cohérent | 8 rouges sur 9 (2008 sans note), 0 incohérence | OK |
+| Mots coupés (cartes), défilement horizontal, cibles ≥ 44 px | aucun / aucun / aucune plus petite | aucun / aucun / aucune | OK |
+| Temps frappe → résultats | mesure | 1re recherche : 1 505 à 1 669 ms (dont 200 ms de délai ; lecture de l'index et affichage ≈ 1,0 à 1,1 s) ; suivantes : 271 à 428 ms (dont 200 ms de délai) | mesuré |
+
+### Contrôles
+| Contrôle | Résultat |
+|---|---|
+| Tests Vitest | 155 verts (12 fichiers), dont 11 nouveaux (rechercheAnnee.test.ts) |
+| Mutations | scripts/mutations_bo5.sh : 8 sur 8 mordent (un test de rang 2009 renforcé après une mutation qui ne mordait pas) ; mutations_bo4.sh : toutes mordent encore |
+| Build | `npm run build` sans avertissement |
+| Secrets | controle_secrets.sh : rien trouvé |
+
+Non prouvé : temps mesurés sur vite preview en local, pas sur GitHub Pages ; la première recherche attend la lecture de 4 175 lignes (≈ 1 s) : on pourrait lire l'index dès l'ouverture de l'écran si Luc préfère (hors consigne, non fait). Aucun essai en mode admin (édition d'une ligne depuis le classement, inchangée).
+
+Prochain geste : relecture de Luc, puis git push.
+
+cd ~/best-of && git push
