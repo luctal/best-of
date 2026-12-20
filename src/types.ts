@@ -29,3 +29,11 @@ export interface LigneAllTime {
   approximatif: boolean
   provisoire: boolean
 }
+
+// Recherche sur toutes les années (BO5) : colonnes légères de la table albums.
+export type LigneRecherche = Pick<Album, 'id' | 'annee' | 'artiste' | 'album' | 'note' | 'rang_historique' | 'a_verifier'>
+
+export interface EntreeRecherche extends LigneRecherche {
+  rang: number | null // rang dans l'année
+  texte: string // « artiste album » simplifié
+}

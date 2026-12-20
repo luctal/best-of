@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { anneesARecalculer, saisieDepuis, valider, type Saisie } from './adminLogic'
 import type { Api } from './adminApi'
 import { basculerTri, carteAlbum, colonnesPourAnnee, ligneRouge, texteCellule, trier, triNaturel, triParDefaut, type Tri } from './anneeLogic'
-import { chargerAnnee } from './donnees'
+import { DELAI_RECHERCHE_MS, detailCarteRecherche, DUREE_SURLIGNAGE_MS, rechercheActive, rechercher, texteTotal } from './allTimeLogic'
+import { chargerAnnee, chargerIndexRecherche } from './donnees'
+import { estRouge, formaterNombre } from './calculLogic'
 import { traduireErreur } from './erreursLogic'
-import type { Album } from './types'
+import type { Album, EntreeRecherche } from './types'
 import { useEtroit } from './useEtroit'
 
 interface Props {
@@ -12,17 +14,26 @@ interface Props {
   meilleurs: Record<number, number>
   api: Api | null // présent seulement en mode admin
   surChange: () => void // recharge la liste légère et les meilleurs scores
+  surOuvrirAnnee: (annee: number) => void // BO5 : un résultat de recherche ouvre l'année de l'album
 }
 
 const champ = 'min-h-11 w-full rounded-lg border border-sage bg-fond px-3 text-base'
 const bouton = 'min-h-11 rounded-xl px-5 font-titre font-semibold disabled:opacity-50'
 
-export function Annee({ annee, meilleurs, api, surChange }: Props) {
+export function Annee({ annee, meilleurs, api, surChange, surOuvrirAnnee }: Props) {
   const [albums, setAlbums] = useState<Album[] | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [tri, setTri] = useState<Tri>(() => triParDefaut(annee))
   const [edition, setEdition] = useState<Album | null>(null)
   const etroit = useEtroit()
+  // Recherche sur toutes les années (BO5)
+  const [saisie, setSaisie] = useState('')
+  const [terme, setTerme] = useState('')
+  const [index, setIndex] = useState<EntreeRecherche[] | null>(null)
+  const [erreurRecherche, setErreurRecherche] = useState<string | null>(null)
+  const [surligne, setSurligne] = useState<number | null>(null)
+  const [aVoir, setAVoir] = useState<number | null>(null) // album à faire défiler une fois l'année affichée
+  const debutFrappe = useRef(0)
 
   const charger = useCallback(() => {
     chargerAnnee(annee).then(
@@ -40,14 +51,91 @@ export function Annee({ annee, meilleurs, api, surChange }: Props) {
     charger()
   }, [annee, charger])
 
+  // Changer d'année (liste ou résultat touché) efface la recherche.
+  useEffect(() => {
+    setSaisie('')
+    setTerme('')
+  }, [annee])
+
+  // Léger délai pendant la frappe ; l'index se charge dès la première frappe.
+  useEffect(() => {
+    if (saisie === '') { setTerme(''); return }
+    chargerIndexRecherche().then(setIndex, (e) => setErreurRecherche(traduireErreur(e)))
+    const t = setTimeout(() => setTerme(saisie), DELAI_RECHERCHE_MS)
+    return () => clearTimeout(t)
+  }, [saisie])
+
+  const modeRecherche = rechercheActive(saisie)
+  const resultats = useMemo(() => (modeRecherche && index ? rechercher(index, terme) : []), [modeRecherche, index, terme])
+  const resultatsPrets = modeRecherche && index !== null && rechercheActive(terme)
+
+  // Temps entre la frappe et l'affichage des résultats (lu par le banc).
+  useEffect(() => {
+    if (resultatsPrets) window.__tempsRecherche = Math.round(performance.now() - debutFrappe.current)
+  }, [resultatsPrets, resultats])
+
+  // Défilement vers l'album choisi et surlignage temporaire, dès qu'il est à l'écran (année chargée, recherche effacée).
+  useEffect(() => {
+    if (aVoir === null || albums === null || modeRecherche) return
+    const el = document.querySelector(`[data-id="${aVoir}"]`)
+    if (!el) return
+    const id = aVoir
+    setAVoir(null)
+    el.scrollIntoView({ block: 'center' })
+    setSurligne(id)
+  }, [aVoir, albums, modeRecherche])
+
+  // Le surlignage s'éteint seul (effet à part : un nouveau rendu de l'effet de défilement ne doit pas annuler le minuteur).
+  useEffect(() => {
+    if (surligne === null) return
+    const t = setTimeout(() => setSurligne(null), DUREE_SURLIGNAGE_MS)
+    return () => clearTimeout(t)
+  }, [surligne])
+
+  function choisir(e: EntreeRecherche) {
+    setAVoir(e.id)
+    setSaisie('')
+    setTerme('')
+    if (e.annee !== annee) surOuvrirAnnee(e.annee)
+  }
+
   const colonnes = useMemo(() => colonnesPourAnnee(annee), [annee])
   const lignes = useMemo(() => (albums ? trier(albums, tri) : []), [albums, tri])
 
+  const boite = (
+    <div className="mb-3 flex items-end gap-2 sm:max-w-md">
+      <label className="block flex-1 text-sm font-semibold">
+        Rechercher un artiste ou un album
+        <input
+          type="search"
+          className={`${champ} mt-1`}
+          data-testid="recherche-annee"
+          autoComplete="off"
+          value={saisie}
+          onChange={(e) => { debutFrappe.current = performance.now(); setSaisie(e.target.value) }}
+        />
+      </label>
+      {saisie !== '' && <button type="button" className={`${bouton} bg-mist`} data-testid="effacer-recherche" onClick={() => { setSaisie(''); setTerme('') }}>Effacer</button>}
+    </div>
+  )
+
   if (erreur) return <p className="rounded-lg bg-bordeaux/10 p-3 text-bordeaux" role="alert">{erreur}</p>
-  if (albums === null) return <p>Chargement…</p>
+
+  if (modeRecherche) {
+    return (
+      <section>
+        {boite}
+        {erreurRecherche ? <p className="rounded-lg bg-bordeaux/10 p-3 text-bordeaux" role="alert">{erreurRecherche}</p>
+          : !resultatsPrets || terme !== saisie ? <p data-testid="recherche-en-cours">Recherche…</p>
+          : <Resultats resultats={resultats} etroit={etroit} surChoisir={choisir} />}
+      </section>
+    )
+  }
+  if (albums === null) return <section>{boite}<p>Chargement…</p></section>
 
   return (
     <section>
+      {boite}
       <p className="mb-2 text-sm" data-testid="nombre-albums">{albums.length} albums</p>
       {etroit ? (
         <>
@@ -73,9 +161,11 @@ export function Annee({ annee, meilleurs, api, surChange }: Props) {
               return (
                 <li
                   key={a.id}
+                  data-id={a.id}
+                  data-surligne={surligne === a.id ? 'oui' : 'non'}
                   data-rouge={rouge ? 'oui' : 'non'}
                   data-carte
-                  className={`rounded-lg border px-3 py-2 ${rouge ? 'border-bordeaux bg-rose/40 text-bordeaux' : 'border-mist'} ${api ? 'cursor-pointer' : ''}`}
+                  className={`rounded-lg border px-3 py-2 ${surligne === a.id ? 'ring-4 ring-ambre bg-ambre/20' : ''} ${rouge ? 'border-bordeaux bg-rose/40 text-bordeaux' : 'border-mist'} ${api ? 'cursor-pointer' : ''}`}
                   {...(api ? { role: 'button', tabIndex: 0, onClick: () => setEdition(a), onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && setEdition(a) } : {})}
                 >
                   <p className="break-words font-semibold" data-nom>
@@ -114,8 +204,10 @@ export function Annee({ annee, meilleurs, api, surChange }: Props) {
               return (
                 <tr
                   key={a.id}
+                  data-id={a.id}
+                  data-surligne={surligne === a.id ? 'oui' : 'non'}
                   data-rouge={rouge ? 'oui' : 'non'}
-                  className={`border-b border-mist ${rouge ? 'bg-rose/40 font-semibold text-bordeaux' : ''} ${api ? 'cursor-pointer hover:bg-fond-2' : ''}`}
+                  className={`border-b border-mist ${surligne === a.id ? 'bg-ambre/30 outline outline-4 outline-ambre' : ''} ${rouge ? 'bg-rose/40 font-semibold text-bordeaux' : ''} ${api ? 'cursor-pointer hover:bg-fond-2' : ''}`}
                   {...(api ? { role: 'button', tabIndex: 0, onClick: () => setEdition(a), onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && setEdition(a) } : {})}
                 >
                   {colonnes.map((c, i) => (
@@ -146,6 +238,73 @@ export function Annee({ annee, meilleurs, api, surChange }: Props) {
       )}
     </section>
   )
+}
+
+interface PropsResultats {
+  resultats: EntreeRecherche[]
+  etroit: boolean
+  surChoisir: (e: EntreeRecherche) => void
+}
+
+// Résultats de la recherche : cartes sous 640 px, tableau au-dessus ; le rouge suit la règle de l'écran (note > 10).
+function Resultats({ resultats, etroit, surChoisir }: PropsResultats) {
+  const nombre = <p className="mb-2 text-sm font-semibold" data-testid="nombre-resultats" data-total={resultats.length}>{texteTotal(resultats.length, resultats.length)}</p>
+  if (resultats.length === 0) return <>{nombre}<p className="rounded-lg bg-mist/50 p-3" data-testid="aucun-resultat">Aucun album trouvé</p></>
+  const verifier = (e: EntreeRecherche) => e.a_verifier && <span className="ml-1 text-xs font-normal text-ambre" data-testid="a-verifier">à vérifier</span>
+  if (etroit) {
+    return (
+      <>
+        {nombre}
+        <ul className="space-y-2" data-testid="cartes-resultats">
+          {resultats.map((e) => {
+            const rouge = estRouge(e.note)
+            return (
+              <li key={e.id} data-carte data-id={e.id} data-rouge={rouge ? 'oui' : 'non'} className={`rounded-lg border ${rouge ? 'border-bordeaux bg-rose/40 text-bordeaux' : 'border-mist'}`}>
+                <button type="button" className="min-h-11 w-full px-3 py-2 text-left" data-testid="resultat" onClick={() => surChoisir(e)}>
+                  <span className="block break-words font-semibold" data-nom>{e.album ? `${e.artiste} \u2014 ${e.album}` : e.artiste}{verifier(e)}</span>
+                  <span className="mt-0.5 block text-sm tabular-nums">
+                    {detailCarteRecherche(e).map((g, i) => <span key={i}>{i > 0 && ' \u00b7 '}{g.gras ? <strong>{g.texte}</strong> : g.texte}</span>)}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </>
+    )
+  }
+  return (
+    <>
+      {nombre}
+      <table className="w-full table-fixed border-collapse text-base" data-testid="tableau-resultats">
+        <thead>
+          <tr className="text-left">
+            {['Année', 'Rang', 'Artiste', 'Album', 'Note'].map((t, i) => <th key={t} className={`border-b border-sage px-2 py-3 font-titre font-semibold ${i === 0 || i === 1 || i === 4 ? 'w-20' : ''}`}>{t}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {resultats.map((e) => {
+            const rouge = estRouge(e.note)
+            return (
+              <tr key={e.id} data-id={e.id} data-rouge={rouge ? 'oui' : 'non'} data-testid="resultat" tabIndex={0} role="button" className={`min-h-11 cursor-pointer border-b border-mist hover:bg-fond-2 ${rouge ? 'bg-rose/40 font-semibold text-bordeaux' : ''}`} onClick={() => surChoisir(e)} onKeyDown={(ev) => ev.key === 'Enter' && surChoisir(e)}>
+                <td className="px-2 py-3 align-top tabular-nums">{e.annee}</td>
+                <td className="px-2 py-3 align-top tabular-nums">{e.rang ?? ''}</td>
+                <td className="break-words px-2 py-3 align-top">{e.artiste}{verifier(e)}</td>
+                <td className="break-words px-2 py-3 align-top">{e.album ?? ''}</td>
+                <td className="px-2 py-3 align-top tabular-nums">{e.annee > 2009 ? formaterNombre(e.note, 2) : ''}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </>
+  )
+}
+
+declare global {
+  interface Window {
+    __tempsRecherche?: number
+  }
 }
 
 interface PropsEdition {

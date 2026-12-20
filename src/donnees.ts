@@ -1,7 +1,7 @@
 // Lectures publiques de la base (clé publique, lignes supprimées masquées par la base). Impur : réseau.
 import { supabase } from './supabase'
-import { versLigneAllTime } from './allTimeLogic'
-import type { Album, AlbumLeger, LigneAllTime } from './types'
+import { construireIndex, versLigneAllTime, versLigneRecherche } from './allTimeLogic'
+import type { Album, AlbumLeger, EntreeRecherche, LigneAllTime } from './types'
 
 const TAILLE_PAGE = 1000
 
@@ -81,4 +81,14 @@ export async function chargerAllTime(): Promise<LigneAllTime[]> {
     sortie.push(...(data as unknown as Record<string, unknown>[]).map(versLigneAllTime))
     if (data.length < TAILLE_PAGE) return sortie
   }
+}
+
+// Index de recherche (toutes les années) : lu une seule fois, gardé en mémoire. Un échec n'est pas gardé.
+let indexRecherche: Promise<EntreeRecherche[]> | null = null
+export function chargerIndexRecherche(): Promise<EntreeRecherche[]> {
+  if (!indexRecherche) {
+    indexRecherche = lirePages('id,annee,artiste,album,note,rang_historique,a_verifier').then((l) => construireIndex(l.map(versLigneRecherche)))
+    indexRecherche.catch(() => { indexRecherche = null })
+  }
+  return indexRecherche
 }
