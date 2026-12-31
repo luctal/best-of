@@ -87,7 +87,7 @@ export async function chargerAllTime(): Promise<LigneAllTime[]> {
 let indexRecherche: Promise<EntreeRecherche[]> | null = null
 export function chargerIndexRecherche(): Promise<EntreeRecherche[]> {
   if (!indexRecherche) {
-    indexRecherche = lirePages('id,annee,artiste,album,note,rang_historique,a_verifier').then((l) => construireIndex(l.map(versLigneRecherche)))
+    indexRecherche = lirePages('id,annee,artiste,album,note,coeurs,rang_historique,a_verifier').then((l) => construireIndex(l.map(versLigneRecherche)))
     indexRecherche.catch(() => { indexRecherche = null })
   }
   return indexRecherche

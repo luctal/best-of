@@ -1,5 +1,6 @@
 // Appels Deezer en JSONP (api.deezer.com n'envoie pas d'en-têtes CORS). Impur : DOM et réseau. Lecture seule.
 import { enParallele } from './parallele'
+import type { Candidat } from './morceauxLogic'
 import { coeurDepuisDeezer, titreDepuisDeezer, type CoeurBrut, type CoeurDeezer, type LectureDeezer, type PisteBrute, type TitreDeezer } from './ecouteLogic'
 
 export const PLAYLIST_ECOUTE = '10292262522'
@@ -130,4 +131,18 @@ export async function lireFichesAlbums(ids: readonly number[], surAvance?: (fait
     return f
   })
   return new Map(ids.map((id, i) => [id, fiches[i]]))
+}
+
+// BO6 : candidats d'une recherche d'album (pochettes). Lecture seule ; une panne de Deezer lève une erreur (rien n'est alors mémorisé).
+export async function chercherAlbumsDeezer(requete: string): Promise<Candidat[]> {
+  const r = await appeler<Reponse<Record<string, unknown>>>(`https://api.deezer.com/search/album?q=${encodeURIComponent(requete)}&limit=25`, 8000)
+  if (r.error || !Array.isArray(r.data)) throw new Error(r.error?.message ?? 'Deezer a refusé la lecture.')
+  return r.data.map((a) => ({
+    id: Number(a.id),
+    titre: String(a.title ?? ''),
+    artiste: String((a.artist as { name?: string } | undefined)?.name ?? ''),
+    nbTracks: typeof a.nb_tracks === 'number' ? a.nb_tracks : null,
+    recordType: String(a.record_type ?? ''),
+    releaseDate: '',
+  }))
 }

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { anneesARecalculer, saisieDepuis, valider, type Saisie } from './adminLogic'
 import type { Api } from './adminApi'
-import { basculerTri, carteAlbum, colonnesPourAnnee, ligneRouge, texteCellule, trier, triNaturel, triParDefaut, type Tri } from './anneeLogic'
+import { basculerTri, carteAlbum, classer, colonnesPourAnnee, ligneRouge, nombreClasses, ordreClassement, texteCellule, texteNumero, trier, triNaturel, triParDefaut, type Tri } from './anneeLogic'
 import { DELAI_RECHERCHE_MS, detailCarteRecherche, DUREE_SURLIGNAGE_MS, rechercheActive, rechercher, texteTotal } from './allTimeLogic'
 import { chargerAnnee, chargerIndexRecherche } from './donnees'
 import { estRouge, formaterNombre } from './calculLogic'
 import { traduireErreur } from './erreursLogic'
+import { Pochettes } from './pochettes'
+import { CLE_MODE, lireMode, type Mode } from './pochetteLogic'
 import type { Album, EntreeRecherche } from './types'
 import { useEtroit } from './useEtroit'
 
@@ -20,12 +22,21 @@ interface Props {
 const champ = 'min-h-11 w-full rounded-lg border border-sage bg-fond px-3 text-base'
 const bouton = 'min-h-11 rounded-xl px-5 font-titre font-semibold disabled:opacity-50'
 
+function modeRetenu(): Mode {
+  try {
+    return lireMode(window.localStorage.getItem(CLE_MODE))
+  } catch {
+    return 'liste' // stockage absent ou refusé
+  }
+}
+
 export function Annee({ annee, meilleurs, api, surChange, surOuvrirAnnee }: Props) {
   const [albums, setAlbums] = useState<Album[] | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [tri, setTri] = useState<Tri>(() => triParDefaut(annee))
   const [edition, setEdition] = useState<Album | null>(null)
   const etroit = useEtroit()
+  const [mode, setMode] = useState<Mode>(modeRetenu)
   // Recherche sur toutes les années (BO5)
   const [saisie, setSaisie] = useState('')
   const [terme, setTerme] = useState('')
@@ -76,14 +87,14 @@ export function Annee({ annee, meilleurs, api, surChange, surOuvrirAnnee }: Prop
 
   // Défilement vers l'album choisi et surlignage temporaire, dès qu'il est à l'écran (année chargée, recherche effacée).
   useEffect(() => {
-    if (aVoir === null || albums === null || modeRecherche) return
+    if (aVoir === null || albums === null || modeRecherche || mode !== 'liste') return
     const el = document.querySelector(`[data-id="${aVoir}"]`)
     if (!el) return
     const id = aVoir
     setAVoir(null)
     el.scrollIntoView({ block: 'center' })
     setSurligne(id)
-  }, [aVoir, albums, modeRecherche])
+  }, [aVoir, albums, modeRecherche, mode])
 
   // Le surlignage s'éteint seul (effet à part : un nouveau rendu de l'effet de défilement ne doit pas annuler le minuteur).
   useEffect(() => {
@@ -100,7 +111,33 @@ export function Annee({ annee, meilleurs, api, surChange, surOuvrirAnnee }: Prop
   }
 
   const colonnes = useMemo(() => colonnesPourAnnee(annee), [annee])
-  const lignes = useMemo(() => (albums ? trier(albums, tri) : []), [albums, tri])
+  const classes = useMemo(() => (albums ? classer(albums) : []), [albums])
+  const lignes = useMemo(() => trier(classes, tri), [classes, tri])
+  const ordre = useMemo(() => ordreClassement(classes), [classes])
+  const nbClasses = useMemo(() => nombreClasses(classes), [classes])
+  const surVu = useCallback(() => setAVoir(null), [])
+
+  function choisirMode(m: Mode) {
+    setMode(m)
+    try { window.localStorage.setItem(CLE_MODE, m) } catch { /* tolérer l'absence de localStorage */ }
+  }
+
+  const choixMode = (
+    <div className="mb-3 flex gap-2" role="group" aria-label="Affichage" data-testid="choix-mode">
+      {(['liste', 'pochettes'] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          data-testid={`mode-${m}`}
+          aria-pressed={mode === m}
+          className={`${bouton} ${mode === m ? 'bg-vert-sombre text-fond' : 'bg-mist'}`}
+          onClick={() => choisirMode(m)}
+        >
+          {m === 'liste' ? 'Liste' : 'Pochettes'}
+        </button>
+      ))}
+    </div>
+  )
 
   const boite = (
     <div className="mb-3 flex items-end gap-2 sm:max-w-md">
@@ -124,6 +161,7 @@ export function Annee({ annee, meilleurs, api, surChange, surOuvrirAnnee }: Prop
   if (modeRecherche) {
     return (
       <section>
+        {choixMode}
         {boite}
         {erreurRecherche ? <p className="rounded-lg bg-bordeaux/10 p-3 text-bordeaux" role="alert">{erreurRecherche}</p>
           : !resultatsPrets || terme !== saisie ? <p data-testid="recherche-en-cours">Recherche…</p>
@@ -131,11 +169,15 @@ export function Annee({ annee, meilleurs, api, surChange, surOuvrirAnnee }: Prop
       </section>
     )
   }
-  if (albums === null) return <section>{boite}<p>Chargement…</p></section>
+  if (albums === null) return <section>{choixMode}{boite}<p>Chargement…</p></section>
 
   return (
     <section>
+      {choixMode}
       {boite}
+      {mode === 'pochettes' ? (
+        <Pochettes key={annee} ordre={ordre} total={nbClasses} admin={api !== null} clavier={edition === null} aVoir={aVoir} surVu={surVu} surEdition={setEdition} />
+      ) : (<>
       <p className="mb-2 text-sm" data-testid="nombre-albums">{albums.length} albums</p>
       {etroit ? (
         <>
@@ -169,17 +211,20 @@ export function Annee({ annee, meilleurs, api, surChange, surOuvrirAnnee }: Prop
                   {...(api ? { role: 'button', tabIndex: 0, onClick: () => setEdition(a), onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && setEdition(a) } : {})}
                 >
                   <p className="break-words font-semibold" data-nom>
+                    <span className={`mr-2 inline-block whitespace-nowrap rounded px-2 font-titre text-sm font-extrabold tabular-nums ${a.rang === null ? 'bg-gris/50' : 'bg-mist'}`} data-testid="rang">{texteNumero(a.rang)}</span>
                     {c.titre}
                     {a.a_verifier && <span className="ml-1 text-xs font-normal text-ambre" data-testid="a-verifier">à vérifier</span>}
                   </p>
-                  <p className="mt-0.5 text-sm tabular-nums">
-                    {c.segments.map((g, i) => (
-                      <span key={i}>
-                        {i > 0 && ' \u00b7 '}
-                        {g.gras ? <strong>{g.texte}</strong> : g.texte}
-                      </span>
-                    ))}
-                  </p>
+                  {c.segments.length > 0 && (
+                    <p className="mt-0.5 text-sm tabular-nums">
+                      {c.segments.map((g, i) => (
+                        <span key={i}>
+                          {i > 0 && ' \u00b7 '}
+                          {g.gras ? <strong>{g.texte}</strong> : g.texte}
+                        </span>
+                      ))}
+                    </p>
+                  )}
                 </li>
               )
             })}
@@ -190,7 +235,7 @@ export function Annee({ annee, meilleurs, api, surChange, surOuvrirAnnee }: Prop
           <thead>
             <tr className="text-left">
               {colonnes.map((c) => (
-                <th key={c.cle} className={`overflow-hidden border-b border-sage p-0 ${c.cle === 'rang' ? 'w-16' : ''} ${c.nombre && c.cle !== 'rang' ? 'w-24 lg:w-28' : ''} ${c.cle === 'mois' ? 'w-28 lg:w-32' : ''}`} aria-sort={tri.cle === c.cle ? (tri.sens === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                <th key={c.cle} className={`overflow-hidden border-b border-sage p-0 ${c.cle === 'rang' ? 'w-24' : ''} ${c.nombre && c.cle !== 'rang' ? 'w-24 lg:w-28' : ''} ${c.cle === 'mois' ? 'w-28 lg:w-32' : ''}`} aria-sort={tri.cle === c.cle ? (tri.sens === 'asc' ? 'ascending' : 'descending') : 'none'}>
                   <button type="button" className="min-h-11 w-full truncate whitespace-nowrap px-2 text-left font-titre text-sm font-semibold lg:text-base" onClick={() => setTri((t) => basculerTri(t, c.cle))}>
                     {c.titre}{tri.cle === c.cle ? (tri.sens === 'asc' ? ' ▲' : ' ▼') : ''}
                   </button>
@@ -210,10 +255,10 @@ export function Annee({ annee, meilleurs, api, surChange, surOuvrirAnnee }: Prop
                   className={`border-b border-mist ${surligne === a.id ? 'bg-ambre/30 outline outline-4 outline-ambre' : ''} ${rouge ? 'bg-rose/40 font-semibold text-bordeaux' : ''} ${api ? 'cursor-pointer hover:bg-fond-2' : ''}`}
                   {...(api ? { role: 'button', tabIndex: 0, onClick: () => setEdition(a), onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && setEdition(a) } : {})}
                 >
-                  {colonnes.map((c, i) => (
+                  {colonnes.map((c) => (
                     <td key={c.cle} className={`break-words px-2 py-2 align-top ${c.nombre ? 'tabular-nums' : ''}`}>
-                      {texteCellule(a, c.cle)}
-                      {i === 0 && a.a_verifier && <span className="ml-1 text-xs font-normal text-ambre" data-testid="a-verifier">à vérifier</span>}
+                      {c.cle === 'rang' && a.rang === null ? <span className="text-sm font-normal" data-testid="rang">non classé</span> : c.cle === 'rang' ? <span data-testid="rang">{texteCellule(a, c.cle)}</span> : texteCellule(a, c.cle)}
+                      {c.cle === 'artiste' && a.a_verifier && <span className="ml-1 text-xs font-normal text-ambre" data-testid="a-verifier">à vérifier</span>}
                     </td>
                   ))}
                 </tr>
@@ -222,6 +267,7 @@ export function Annee({ annee, meilleurs, api, surChange, surOuvrirAnnee }: Prop
           </tbody>
         </table>
       )}
+      </>)}
       {api && edition && (
         <Edition
           ligne={edition}

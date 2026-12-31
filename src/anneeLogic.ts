@@ -1,6 +1,7 @@
 // Écran « Année » : colonnes selon le format, tri, ligne rouge. Sans React, sans DOM, sans réseau.
 import { estRouge, formaterMois, formaterNombre } from './calculLogic'
-import type { Album } from './types'
+import { calculerRangs } from './allTimeLogic'
+import type { Album, AlbumClasse } from './types'
 
 export type CleColonne = 'rang' | 'artiste' | 'album' | 'adores' | 'pas_mal' | 'coeurs' | 'morceaux' | 'note' | 'mois'
 
@@ -22,19 +23,42 @@ const C: Record<CleColonne, Colonne> = {
   mois: { cle: 'mois', titre: 'Mois', nombre: false },
 }
 
-// Colonnes par année, qui suit le format de l'onglet d'origine (2006-2007 rang ; 2008-2009 deux nombres ; 2010-2020 note ; 2021 cœurs ; 2022 et après complet).
+// Colonnes par année, qui suit le format de l'onglet d'origine (2006-2007 artiste ; 2008-2009 deux nombres ; 2010-2020 note ; 2021 cœurs ; 2022 et après complet).
+// BO6 : la colonne « Rang » (rang dans le classement de l'année) est la première, toutes années.
 export function colonnesPourAnnee(annee: number): Colonne[] {
   const cles: CleColonne[] =
     annee <= 2007 ? ['rang', 'artiste']
     : annee <= 2009 ? ['rang', 'artiste', 'adores', 'pas_mal']
-    : annee <= 2020 ? ['artiste', 'album', 'note', 'mois']
-    : annee === 2021 ? ['artiste', 'album', 'coeurs', 'mois']
-    : ['artiste', 'album', 'coeurs', 'morceaux', 'note', 'mois']
+    : annee <= 2020 ? ['rang', 'artiste', 'album', 'note', 'mois']
+    : annee === 2021 ? ['rang', 'artiste', 'album', 'coeurs', 'mois']
+    : ['rang', 'artiste', 'album', 'coeurs', 'morceaux', 'note', 'mois']
   return cles.map((c) => C[c])
 }
 
-// Années sans note : tri par rang_historique.
-export const anneeSansNote = (annee: number): boolean => annee <= 2009
+// Export Excel (inchangé depuis BO2) : colonnes d'avant BO6 (« Rang » = rang_historique, seulement 2006-2009) et tri d'avant BO6.
+export const colonnesExport = (annee: number): Colonne[] => colonnesPourAnnee(annee).filter((c) => c.cle !== 'rang' || annee <= 2009)
+export const triExport = (annee: number): Tri => (annee <= 2009 ? { cle: 'rang', sens: 'asc' } : { cle: 'note', sens: 'desc' })
+
+// Années sans note : tri par rang. 2021 n'a pas de note non plus : son rang vient des cœurs (BO6).
+export const anneeSansNote = (annee: number): boolean => annee <= 2009 || annee === 2021
+
+// BO6 : rang de chaque album dans l'année (même calcul que la recherche, allTimeLogic.calculerRangs).
+export function classer(albums: readonly Album[]): AlbumClasse[] {
+  const rangs = calculerRangs(albums)
+  return albums.map((a, i) => ({ ...a, rang: rangs[i] }))
+}
+
+// Ordre du classement : rang croissant (ex aequo côte à côte, par id), albums non classés après les autres.
+export const ordreClassement = (albums: readonly AlbumClasse[]): AlbumClasse[] =>
+  [...albums].sort((x, y) => (x.rang ?? Infinity) - (y.rang ?? Infinity) || x.id - y.id)
+
+export const nombreClasses = (albums: readonly Pick<AlbumClasse, 'rang'>[]): number => albums.filter((a) => a.rang !== null).length
+
+// « n° 12 » ; sans rang : « non classé ».
+export const texteNumero = (rang: number | null): string => (rang === null ? 'non classé' : `n\u00b0 ${rang}`)
+
+// « n° 12 sur 140 » (le total est le nombre d'albums classés de l'année) ; sans rang : « non classé ».
+export const texteRangSur = (rang: number | null, total: number): string => (rang === null ? 'non classé' : `n\u00b0 ${rang} sur ${total}`)
 
 export type Valeur = string | number | null
 
@@ -44,9 +68,9 @@ function nombreBrut(a: Album, cle: string): number | null {
 }
 
 // Valeur brute d'une cellule (pour le tri et l'export). Mois : texte AAAA-MM-01.
-export function valeurCellule(a: Album, cle: CleColonne): Valeur {
+export function valeurCellule(a: AlbumClasse, cle: CleColonne): Valeur {
   switch (cle) {
-    case 'rang': return a.rang_historique
+    case 'rang': return a.rang
     case 'artiste': return a.artiste
     case 'album': return a.album
     case 'adores': return nombreBrut(a, 'titres_adores')
@@ -59,7 +83,7 @@ export function valeurCellule(a: Album, cle: CleColonne): Valeur {
 }
 
 // Texte affiché d'une cellule.
-export function texteCellule(a: Album, cle: CleColonne): string {
+export function texteCellule(a: AlbumClasse, cle: CleColonne): string {
   const v = valeurCellule(a, cle)
   if (v === null) return ''
   if (cle === 'note') return formaterNombre(v as number, 2)
@@ -96,17 +120,16 @@ export interface Carte {
   segments: SegmentCarte[]
 }
 
-export function carteAlbum(a: Album): Carte {
+export function carteAlbum(a: AlbumClasse): Carte {
   const titre = a.album ? `${a.artiste} \u2014 ${a.album}` : a.artiste
   const s: SegmentCarte[] = []
   const ajouter = (texte: string | null, gras = false) => {
     if (texte !== null && texte !== '') s.push(gras ? { texte, gras } : { texte })
   }
-  const rang = a.rang_historique === null ? null : `rang ${a.rang_historique}`
   const mois = texteCellule(a, 'mois')
-  if (a.annee <= 2007) ajouter(rang)
-  else if (a.annee <= 2009) {
-    ajouter(rang)
+  if (a.annee <= 2007) {
+    // rien : le numéro de classement est affiché en début de carte
+  } else if (a.annee <= 2009) {
     const ad = nombreBrut(a, 'titres_adores')
     const pm = nombreBrut(a, 'titres_pas_mal')
     if (ad !== null) ajouter(`${ad} ador\u00e9${ad > 1 ? 's' : ''}`)
@@ -123,7 +146,7 @@ export function carteAlbum(a: Album): Carte {
 }
 
 // Valeurs absentes toujours en dernier, quel que soit le sens.
-export function trier(albums: readonly Album[], tri: Tri): Album[] {
+export function trier(albums: readonly AlbumClasse[], tri: Tri): AlbumClasse[] {
   const f = tri.sens === 'asc' ? 1 : -1
   return [...albums].sort((x, y) => {
     const a = valeurCellule(x, tri.cle)
@@ -136,6 +159,6 @@ export function trier(albums: readonly Album[], tri: Tri): Album[] {
   })
 }
 
-export const ligneRouge = (a: Pick<Album, 'note'>): boolean => estRouge(a.note)
+export const ligneRouge = (a: Pick<AlbumClasse, 'note'>): boolean => estRouge(a.note)
 
 export const anneesDisponibles = (annees: readonly number[]): number[] => [...new Set(annees)].sort((a, b) => b - a)

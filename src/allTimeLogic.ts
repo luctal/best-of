@@ -2,7 +2,7 @@
 // Le centile et le rang viennent de la vue de la base : rien n'est recalculé ici.
 import type { SegmentCarte } from './anneeLogic'
 import { formaterNombre } from './calculLogic'
-import type { EntreeRecherche, LigneAllTime, LigneRecherche } from './types'
+import type { EntreeRecherche, LigneAllTime, LigneRang, LigneRecherche } from './types'
 
 export const PAS_TRANCHE = 200
 export const HASH_ALL_TIME = '#all-time'
@@ -129,22 +129,35 @@ export function versLigneRecherche(r: Record<string, unknown>): LigneRecherche {
     artiste: String(r.artiste ?? ''),
     album: (r.album as string | null) ?? null,
     note: num(r.note),
+    coeurs: num(r.coeurs),
     rang_historique: num(r.rang_historique),
     a_verifier: r.a_verifier === true,
   }
 }
 
-// Rang dans l'année : rang_historique pour 2006-2009 ; ensuite rang par note décroissante, ex aequo au même rang (1, 2, 2, 4). Sans note : pas de rang.
-export function construireIndex(lignes: readonly LigneRecherche[]): EntreeRecherche[] {
-  const notesParAnnee = new Map<number, number[]>()
-  for (const l of lignes) if (l.annee > 2009 && l.note !== null) (notesParAnnee.get(l.annee) ?? notesParAnnee.set(l.annee, []).get(l.annee)!).push(l.note)
+// Rang dans l'année (BO5, étendu en BO6) : rang_historique pour 2006-2009 ; 2021 : nombre de cœurs décroissant (aucune note cette année-là) ;
+// les autres années : note décroissante. Ex aequo au même rang (1, 2, 2, 4). Sans valeur de classement : pas de rang (« non classé »).
+export const ANNEE_PAR_COEURS = 2021
+export const DERNIERE_ANNEE_RANG_HISTORIQUE = 2009
+
+const valeurClassement = (l: LigneRang): number | null => (l.annee === ANNEE_PAR_COEURS ? l.coeurs : l.note)
+
+export function calculerRangs(lignes: readonly LigneRang[]): (number | null)[] {
+  const valeursParAnnee = new Map<number, number[]>()
+  for (const l of lignes) {
+    const v = l.annee > DERNIERE_ANNEE_RANG_HISTORIQUE ? valeurClassement(l) : null
+    if (v !== null) (valeursParAnnee.get(l.annee) ?? valeursParAnnee.set(l.annee, []).get(l.annee)!).push(v)
+  }
   return lignes.map((l) => {
-    let rang: number | null
-    if (l.annee <= 2009) rang = l.rang_historique
-    else if (l.note === null) rang = null
-    else rang = 1 + (notesParAnnee.get(l.annee) ?? []).filter((n) => n > l.note!).length
-    return { ...l, rang, texte: texteRecherche(l.artiste, l.album) }
+    if (l.annee <= DERNIERE_ANNEE_RANG_HISTORIQUE) return l.rang_historique
+    const v = valeurClassement(l)
+    return v === null ? null : 1 + (valeursParAnnee.get(l.annee) ?? []).filter((n) => n > v).length
   })
+}
+
+export function construireIndex(lignes: readonly LigneRecherche[]): EntreeRecherche[] {
+  const rangs = calculerRangs(lignes)
+  return lignes.map((l, i) => ({ ...l, rang: rangs[i], texte: texteRecherche(l.artiste, l.album) }))
 }
 
 // Résultats : année décroissante, puis rang dans l'année (sans rang en dernier), puis id.

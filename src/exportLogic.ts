@@ -1,6 +1,6 @@
 // Contenu de l'export Excel : un onglet par année, colonnes comme à l'écran. Sans bibliothèque, sans DOM.
 import { trierParRang } from './allTimeLogic'
-import { colonnesPourAnnee, trier, triParDefaut, valeurCellule, ligneRouge } from './anneeLogic'
+import { colonnesExport, trier, triExport, valeurCellule, ligneRouge } from './anneeLogic'
 import type { Album, LigneAllTime } from './types'
 
 export type CelluleExport = string | number | Date | null
@@ -33,8 +33,9 @@ export function ongletsExport(albums: readonly Album[]): OngletExport[] {
   return [...parAnnee.keys()]
     .sort((a, b) => a - b)
     .map((annee) => {
-      const colonnes = colonnesPourAnnee(annee)
-      const lignes = trier(parAnnee.get(annee)!, triParDefaut(annee)).map((a) => ({
+      const colonnes = colonnesExport(annee)
+      // l'export ne change pas : « Rang » reste le rang_historique de la base
+      const lignes = trier(parAnnee.get(annee)!.map((a) => ({ ...a, rang: a.rang_historique })), triExport(annee)).map((a) => ({
         rouge: ligneRouge(a),
         valeurs: colonnes.map((c): CelluleExport => (c.cle === 'mois' ? moisEnDate(a.date_ecoute) : valeurCellule(a, c.cle))),
       }))

@@ -31,7 +31,13 @@ export interface LigneAllTime {
 }
 
 // Recherche sur toutes les années (BO5) : colonnes légères de la table albums.
-export type LigneRecherche = Pick<Album, 'id' | 'annee' | 'artiste' | 'album' | 'note' | 'rang_historique' | 'a_verifier'>
+export type LigneRecherche = Pick<Album, 'id' | 'annee' | 'artiste' | 'album' | 'note' | 'coeurs' | 'rang_historique' | 'a_verifier'>
+
+// BO6 : colonnes qui servent au rang dans l'année.
+export type LigneRang = Pick<Album, 'annee' | 'note' | 'coeurs' | 'rang_historique'>
+
+// BO6 : un album de l'année avec son rang dans le classement (null = non classé).
+export type AlbumClasse = Album & { rang: number | null }
 
 export interface EntreeRecherche extends LigneRecherche {
   rang: number | null // rang dans l'année

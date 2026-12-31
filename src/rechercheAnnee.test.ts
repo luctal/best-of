@@ -3,7 +3,7 @@ import { construireIndex, detailCarteRecherche, filtrer, FILTRES_VIDES, recherch
 import type { LigneAllTime, LigneRecherche } from './types'
 
 let n = 0
-const r = (p: Partial<LigneRecherche>): LigneRecherche => ({ id: ++n, annee: 2019, artiste: 'A', album: 'B', note: 10, rang_historique: null, a_verifier: false, ...p })
+const r = (p: Partial<LigneRecherche>): LigneRecherche => ({ id: ++n, annee: 2019, artiste: 'A', album: 'B', note: 10, coeurs: null, rang_historique: null, a_verifier: false, ...p })
 
 const index = construireIndex([
   r({ artiste: 'Clara Luciani', album: 'Cœur', annee: 2021, note: null }),
@@ -43,8 +43,12 @@ describe('recherche sur toutes les années', () => {
     expect(e.map((x) => x.rang)).toEqual([1, 1, 3, null, 7, 3, 5])
   })
   it('sans rang : en dernier dans son année', () => {
-    const e = construireIndex([r({ artiste: 'zz', annee: 2021, note: null, id: 9001 }), r({ artiste: 'zz', annee: 2021, note: 5, id: 9002 })])
+    const e = construireIndex([r({ artiste: 'zz', annee: 2021, note: null, id: 9001 }), r({ artiste: 'zz', annee: 2021, note: null, coeurs: 5, id: 9002 })])
     expect(rechercher(e, 'zz').map((x) => x.id)).toEqual([9002, 9001])
+  })
+  it('BO6 : 2021 a un rang par les cœurs (ex aequo au même rang), sans cœurs : pas de rang', () => {
+    const e = construireIndex([r({ annee: 2021, note: null, coeurs: 4 }), r({ annee: 2021, note: null, coeurs: 9 }), r({ annee: 2021, note: null, coeurs: 4 }), r({ annee: 2021, note: null, coeurs: null })])
+    expect(e.map((x) => x.rang)).toEqual([2, 1, 2, null])
   })
   it('moins de 2 caractères : pas de recherche', () => {
     expect(rechercheActive('w')).toBe(false)
