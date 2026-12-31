@@ -395,3 +395,31 @@ Non prouvé : temps mesurés sur vite preview en local, pas sur GitHub Pages ; l
 Prochain geste : relecture de Luc, puis git push.
 
 cd ~/best-of && git push
+
+## Mission BO6
+
+Numéro de classement et mode « Pochettes » (niveau B). Aucun geste C, aucun push. Dépôt ~/best-of, main : dernier commit au départ f3572e1, aucun commit étranger depuis. LOURD (bancs navigateur).
+
+### ARRÊT — raison 4 (imprévu) : le jeton de travaux lourds est resté tenu par d'autres séries (code 75, 2 essais de 300 s et 200 s)
+Rien n'a été lancé hors file. Fait : étapes 1, 2, 4 et une partie de l'étape 3. Reste : 8 parties du banc (liste, rapide, coupe, recherche, admin, mise_en_page, pochettes) à jouer sous jeton, puis mutations, build final, CR final. BO7 (pasted pendant BO6) attend la fin de BO6.
+
+| Fait | Mesuré | Verdict |
+|---|---|---|
+| Image Deezer | `/album/ID/image?size=big` : 302 puis image/jpeg, s'affiche directement dans `<img>` ; recherche d'album en JSONP | OK |
+| Rang (allTimeLogic.calculerRangs, partagé avec la recherche) | 2006-2009 rang_historique ; 2021 cœurs décroissants ; autres notes ; ex aequo 1, 2, 2, 4 | OK |
+| Vitest | 193 tests + 18 titres = tous verts ; export Excel inchangé (colonnesExport / triExport) | OK |
+| Banc « parcours » (2006, 2010, 2021, 2026) | ordre et numéros identiques à la base pour les 69 / 186 / 230 / 140 albums ; ex aequo 0 / 47 / 220 / 59 tous visités ; non classés (2010 : 51) à la fin | OK |
+| Banc « geste » 360 et 390 px | n° 1, gauche → 2e, 3e, droite → retour ; petit geste, vertical, diagonale : rien ; bornes : résiste (26 px) ; boutons 44 px ; mode retenu ; changement d'année → n° 1 ; sans localStorage ; reduced-motion : sans transition ; 140 ms sinon ; PC : flèches, saisie sans effet, souris | OK (tous) |
+| Titres 2006-2010 (`scripts/bo6/titres_2006_2010.csv`, 588 lignes, lecture seule) | 2006 : 28 unique / 27 plusieurs / 14 introuvable ; 2007 : 38 / 24 / 13 ; 2008 : 55 / 41 / 22 ; 2009 : 54 / 60 / 26 ; 2010 : 85 / 61 / 40 | à relire par Luc |
+
+Remarques : en 2021 (rang par cœurs) 220 albums sont à égalité avec un autre. Flèche droite = suivant, gauche = précédent (choix d'usage). Les premiers essais (vitest complet, build) ont été lancés sans jeton (3 s et 2 s) avant que je relise PL192 ; les bancs, eux, passent par le jeton. Remplir `deezer_album_id` ne changerait la détection « déjà en base » de l'écran Écoute que par ce champ, non relu dans cette passe : à vérifier à la reprise.
+Non prouvé : parties du banc non jouées ci-dessus ; ressenti du geste sur téléphone réel.
+
+## ÉTAT BO6 — 2026-12-31 16:48 Paris
+STATUT : en pause, jeton de travaux lourds tenu par d'autres séries
+ATTEND : le jeton (`~/ops/jeton_lourd.sh --etat`) ; rien de Luc
+GESTE DE LUC : aucun
+PROCHAIN POINT : rejouer `node scripts/bo6/banc.mjs liste rapide coupe recherche admin mise_en_page pochettes` sous jeton, mutations, build, CR final ; puis BO7
+FENÊTRE : garder
+
+cd ~/best-of && git push
