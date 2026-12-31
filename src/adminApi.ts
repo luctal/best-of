@@ -8,7 +8,7 @@ export interface Api {
   ajouterAlbum(a: AjoutAlbum): Promise<number>
   modifierAlbum(id: number, m: Modification): Promise<void>
   supprimerAlbum(id: number): Promise<void>
-  recalculerAnnee(annee: number): Promise<number>
+  recalculerAnnee(annee: number): Promise<number | null> // meilleur score RÉEL de l'année ; null : plus aucun album
 }
 
 async function appeler<T>(nom: string, args: Record<string, unknown>): Promise<T> {
@@ -52,7 +52,10 @@ export function apiReelle(code: string): Api {
     supprimerAlbum: async (id) => {
       await appeler<unknown>('supprimer_album', { p_code: code, p_id: id })
     },
-    recalculerAnnee: async (annee) => Number(await appeler<number>('recalculer_annee', { p_code: code, p_annee: annee })),
+    recalculerAnnee: async (annee) => {
+      const v = await appeler<number | string | null>('recalculer_annee', { p_code: code, p_annee: annee })
+      return v === null || v === undefined ? null : Number(v)
+    },
   }
 }
 

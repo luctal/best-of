@@ -131,18 +131,42 @@ export type DejaEnBase = 'id' | 'nom' | null
 export interface BaseIndex {
   ids: Set<number>
   noms: Set<string>
+  anneesParId: Map<number, number[]> // BO8 : années où l'identifiant Deezer est déjà enregistré
+  anneesParNom: Map<string, number[]>
 }
 
 const cleNom = (artiste: string | null | undefined, titre: string | null | undefined) => `${normaliserNom(artiste)}|${normaliserNom(titre)}`
 
-export function indexerBase(base: readonly Pick<AlbumLeger, 'artiste' | 'album' | 'deezer_album_id'>[]): BaseIndex {
+export function indexerBase(base: readonly (Pick<AlbumLeger, 'artiste' | 'album' | 'deezer_album_id'> & { annee?: number })[]): BaseIndex {
   const ids = new Set<number>()
   const noms = new Set<string>()
-  for (const a of base) {
-    if (a.deezer_album_id !== null) ids.add(a.deezer_album_id)
-    if (normaliserNom(a.album) !== '') noms.add(cleNom(a.artiste, a.album))
+  const anneesParId = new Map<number, number[]>()
+  const anneesParNom = new Map<string, number[]>()
+  const noter = <K>(m: Map<K, number[]>, k: K, annee: number | undefined) => {
+    if (annee === undefined) return
+    const l = m.get(k) ?? []
+    if (!l.includes(annee)) m.set(k, [...l, annee].sort((x, y) => x - y))
   }
-  return { ids, noms }
+  for (const a of base) {
+    if (a.deezer_album_id !== null) { ids.add(a.deezer_album_id); noter(anneesParId, a.deezer_album_id, a.annee) }
+    if (normaliserNom(a.album) !== '') { noms.add(cleNom(a.artiste, a.album)); noter(anneesParNom, cleNom(a.artiste, a.album), a.annee) }
+  }
+  return { ids, noms, anneesParId, anneesParNom }
+}
+
+// BO8 : années où l'album est déjà en base (par identifiant, sinon par nom).
+export function anneesEnBase(a: Pick<AlbumEcoute, 'albumId' | 'artiste' | 'titre'>, index: BaseIndex): number[] {
+  const parId = index.anneesParId.get(a.albumId)
+  if (parId && parId.length > 0) return parId
+  return index.anneesParNom.get(cleNom(a.artiste, a.titre)) ?? []
+}
+
+// « déjà en base en 2026 », « déjà en base (même nom) en 2025 et 2026 » ; sans année connue : texte d'avant.
+export function libelleDejaEnBase(deja: 'id' | 'nom', annees: readonly number[]): string {
+  const base = deja === 'id' ? 'déjà en base' : 'déjà en base (même nom)'
+  if (annees.length === 0) return base
+  const liste = annees.length === 1 ? String(annees[0]) : `${annees.slice(0, -1).join(', ')} et ${annees[annees.length - 1]}`
+  return `${base} en ${liste}`
 }
 
 // « id » : le deezer_album_id est en base ; « nom » : artiste et titre normalisés correspondent à une ligne.
@@ -193,9 +217,6 @@ export function anneeProposee(a: Pick<AlbumEcoute, 'moisEcoute'>, maintenant: Da
   const m = /^(\d{4})-\d{2}-\d{2}$/.exec(a.moisEcoute ?? '')
   return m ? Number(m[1]) : anneeEnCours(maintenant)
 }
-
-// Meilleur score de l'année de l'album (pour l'aperçu de la note) : celui de l'année saisie, pas celui de l'année en cours.
-export const meilleurDeLAnnee = (meilleurs: Readonly<Record<number, number>>, annee: number | null): number | null => (annee === null ? null : (meilleurs[annee] ?? null))
 
 export interface Edition {
   titre: string
@@ -253,7 +274,9 @@ export function ligneAEnregistrer(a: AlbumEcoute, ed: Edition, meilleurBase: num
 }
 
 // Message de recalcul : seulement si le meilleur score de l'année change.
-export function messageMeilleur(annee: number, avant: number | null, apres: number): string | null {
+// BO8 : `avant` et `apres` sont des RÉFÉRENCES (referenceDeLAnnee), pas des meilleurs scores réels : en 2027, un album sous la référence héritée n'affiche rien.
+export function messageMeilleur(annee: number, avant: number | null, apres: number | null): string | null {
+  if (apres === null) return null
   if (avant !== null && Math.abs(avant - apres) < 1e-9) return null
   return `Nouveau meilleur score ${annee} : ${apres.toFixed(2).replace('.', ',')}, notes de l'année recalculées`
 }

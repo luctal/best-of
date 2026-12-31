@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { anneesARecalculer, saisieDepuis, valider, type Saisie } from './adminLogic'
+import { anneesARecalculer, doublonDansAnnee, messageDoublon, saisieDepuis, valider, type Saisie } from './adminLogic'
 import type { Api } from './adminApi'
 import { basculerTri, carteAlbum, classer, colonnesPourAnnee, ligneRouge, nombreClasses, ordreClassement, texteCellule, texteNumero, trier, triNaturel, triParDefaut, type Tri } from './anneeLogic'
 import { DELAI_RECHERCHE_MS, detailCarteRecherche, DUREE_SURLIGNAGE_MS, rechercheActive, rechercher, texteTotal } from './allTimeLogic'
 import { chargerAnnee, chargerIndexRecherche } from './donnees'
-import { estRouge, formaterNombre } from './calculLogic'
+import { estRouge, formaterNombre, referenceDeLAnnee, referenceProvisoire } from './calculLogic'
 import { traduireErreur } from './erreursLogic'
 import { Pochettes } from './pochettes'
 import { CLE_MODE, lireMode, type Mode } from './pochetteLogic'
-import type { Album, EntreeRecherche } from './types'
+import type { Album, AlbumLeger, EntreeRecherche } from './types'
 import { useEtroit } from './useEtroit'
 
 interface Props {
   annee: number
   meilleurs: Record<number, number>
+  legers: AlbumLeger[] // toutes les années : repérer un doublon d'identifiant Deezer avant de changer l'année d'une ligne
   api: Api | null // présent seulement en mode admin
   surChange: () => void // recharge la liste légère et les meilleurs scores
   surOuvrirAnnee: (annee: number) => void // BO5 : un résultat de recherche ouvre l'année de l'album
@@ -30,7 +31,7 @@ function modeRetenu(): Mode {
   }
 }
 
-export function Annee({ annee, meilleurs, api, surChange, surOuvrirAnnee }: Props) {
+export function Annee({ annee, meilleurs, legers, api, surChange, surOuvrirAnnee }: Props) {
   const [albums, setAlbums] = useState<Album[] | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [tri, setTri] = useState<Tri>(() => triParDefaut(annee))
@@ -115,6 +116,7 @@ export function Annee({ annee, meilleurs, api, surChange, surOuvrirAnnee }: Prop
   const lignes = useMemo(() => trier(classes, tri), [classes, tri])
   const ordre = useMemo(() => ordreClassement(classes), [classes])
   const nbClasses = useMemo(() => nombreClasses(classes), [classes])
+  const provisoire = referenceProvisoire(meilleurs, annee)
   const surVu = useCallback(() => setAVoir(null), [])
 
   function choisirMode(m: Mode) {
@@ -175,6 +177,11 @@ export function Annee({ annee, meilleurs, api, surChange, surOuvrirAnnee }: Prop
     <section>
       {choixMode}
       {boite}
+      {provisoire && (
+        <p className="mb-2 text-sm italic" data-testid="notes-provisoires">
+          Notes provisoires : calculées sur le meilleur score de {provisoire.anneeSource} ({formaterNombre(provisoire.valeur, 2)})
+        </p>
+      )}
       {mode === 'pochettes' ? (
         <Pochettes key={annee} ordre={ordre} total={nbClasses} admin={api !== null} clavier={edition === null} aVoir={aVoir} surVu={surVu} surEdition={setEdition} />
       ) : (<>
@@ -272,6 +279,7 @@ export function Annee({ annee, meilleurs, api, surChange, surOuvrirAnnee }: Prop
         <Edition
           ligne={edition}
           meilleurs={meilleurs}
+          legers={legers}
           api={api}
           surFin={(change) => {
             setEdition(null)
@@ -356,11 +364,12 @@ declare global {
 interface PropsEdition {
   ligne: Album
   meilleurs: Record<number, number>
+  legers: AlbumLeger[]
   api: Api
   surFin: (change: boolean) => void
 }
 
-function Edition({ ligne, meilleurs, api, surFin }: PropsEdition) {
+function Edition({ ligne, meilleurs, legers, api, surFin }: PropsEdition) {
   const [s, setS] = useState<Saisie>(() => saisieDepuis(ligne))
   const [message, setMessage] = useState<string | null>(null)
   const [occupe, setOccupe] = useState(false)
@@ -373,8 +382,9 @@ function Edition({ ligne, meilleurs, api, surFin }: PropsEdition) {
   }
 
   async function enregistrer() {
-    const v = valider(ligne, s, meilleurs[Number(s.annee)] ?? null)
+    const v = valider(ligne, s, referenceDeLAnnee(meilleurs, Number(s.annee)))
     if (!v.ok) return setMessage(v.message)
+    if (doublonDansAnnee(legers, ligne, v.valeur.annee)) return setMessage(messageDoublon(v.valeur.annee))
     setOccupe(true)
     setMessage(null)
     try {

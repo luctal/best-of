@@ -50,3 +50,37 @@ export function formaterMois(iso: string | null | undefined): string {
 // Seuil de la ligne rouge.
 export const SEUIL_ROUGE = 10
 export const estRouge = (n: number | null | undefined): boolean => typeof n === 'number' && n > SEUIL_ROUGE
+
+// ---- BO8 : référence des notes ----
+// La table annees garde toujours le meilleur score RÉEL de l'année. À partir de 2027, la référence des notes est le plus grand du réel de
+// l'année et du réel de l'année précédente (une nouvelle année part du meilleur score de la précédente tant qu'aucun album ne l'a dépassé).
+// Avant 2027 : le réel de l'année. Valeur absente = ignorée ; aucune valeur : null.
+export const PREMIERE_ANNEE_PROVISOIRE = 2027
+
+type Meilleurs = Readonly<Record<number, number>>
+
+export function referenceDeLAnnee(meilleurs: Meilleurs, annee: number | null): number | null {
+  if (annee === null || !Number.isInteger(annee)) return null
+  const reel = meilleurs[annee] ?? null
+  if (annee < PREMIERE_ANNEE_PROVISOIRE) return reel
+  const precedent = meilleurs[annee - 1] ?? null
+  if (reel === null && precedent === null) return null
+  return Math.max(reel ?? 0, precedent ?? 0)
+}
+
+// Notes provisoires : la référence vient de l'année précédente (son réel est strictement plus grand que celui de l'année, ou l'année n'a pas encore d'album).
+export function referenceProvisoire(meilleurs: Meilleurs, annee: number): { anneeSource: number; valeur: number } | null {
+  if (annee < PREMIERE_ANNEE_PROVISOIRE) return null
+  const precedent = meilleurs[annee - 1] ?? null
+  if (precedent === null) return null
+  const reel = meilleurs[annee] ?? null
+  return reel === null || precedent > reel ? { anneeSource: annee - 1, valeur: precedent } : null
+}
+
+// Meilleurs scores après un recalcul : `reel` est ce que renvoie recalculer_annee (null = l'année n'a plus d'album).
+export function meilleursApresRecalcul(meilleurs: Meilleurs, annee: number, reel: number | null): Record<number, number> {
+  const copie: Record<number, number> = { ...meilleurs }
+  if (reel === null) delete copie[annee]
+  else copie[annee] = reel
+  return copie
+}

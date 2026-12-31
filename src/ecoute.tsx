@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Api } from './adminApi'
-import { formaterMois, formaterNombre } from './calculLogic'
+import { formaterMois, formaterNombre, meilleursApresRecalcul, referenceDeLAnnee } from './calculLogic'
 import { lireEcoute, lireFichesAlbums, type FicheAlbum } from './deezer'
-import { albumsAffiches, anneeProposee, apercu, meilleurDeLAnnee, dejaEnBase, indexerBase, libelleChangement, libelleMasques, libelleAutreVersion, libelleMiseAJour, ligneAEnregistrer, MESSAGE_LECTURE, messageMeilleur, partagerAlbums, preparerEnregistrement, regrouperParAlbum, selectionConservee, titresAimes, type AlbumEcoute } from './ecouteLogic'
+import { albumsAffiches, anneeProposee, anneesEnBase, apercu, libelleDejaEnBase, dejaEnBase, indexerBase, libelleChangement, libelleMasques, libelleAutreVersion, libelleMiseAJour, ligneAEnregistrer, MESSAGE_LECTURE, messageMeilleur, partagerAlbums, preparerEnregistrement, regrouperParAlbum, selectionConservee, titresAimes, type AlbumEcoute } from './ecouteLogic'
 import { traduireErreur } from './erreursLogic'
 import type { AlbumLeger } from './types'
 
@@ -152,7 +152,7 @@ export function Ecoute({ legers, meilleurs, api, surChange }: Props) {
     const annees = new Set<number>()
     for (const a of prep.albums) {
       const ed = edition(a)
-      const ligne = ligneAEnregistrer(a, { titre: ed.titre, annee: anneeNum(ed) }, meilleurDeLAnnee(meilleurs, anneeNum(ed)), nbTracks(a))
+      const ligne = ligneAEnregistrer(a, { titre: ed.titre, annee: anneeNum(ed) }, referenceDeLAnnee(meilleurs, anneeNum(ed)), nbTracks(a))
       if (!ligne) {
         nouveauxEchecs.push({ albumId: a.albumId, nom: `${a.artiste} - ${ed.titre}`, message: 'Titre ou année manquant.' })
         continue
@@ -168,8 +168,8 @@ export function Ecoute({ legers, meilleurs, api, surChange }: Props) {
     const msgs: string[] = []
     for (const annee of annees) {
       try {
-        const apres = await api.recalculerAnnee(annee)
-        const m = messageMeilleur(annee, meilleurs[annee] ?? null, apres)
+        const reel = await api.recalculerAnnee(annee) // meilleur score RÉEL de l'année ; le message parle de la RÉFÉRENCE des notes
+        const m = messageMeilleur(annee, referenceDeLAnnee(meilleurs, annee), referenceDeLAnnee(meilleursApresRecalcul(meilleurs, annee, reel), annee))
         if (m) msgs.push(m)
       } catch (e) {
         nouveauxEchecs.push({ albumId: 0, nom: `Recalcul ${annee}`, message: traduireErreur(e) })
@@ -211,14 +211,14 @@ export function Ecoute({ legers, meilleurs, api, surChange }: Props) {
           const deja = dejaEnBase(a, index)
           const ed = edition(a)
           const an = anneeNum(ed)
-          const ap = apercu(a, meilleurDeLAnnee(meilleurs, an), nbTracks(a))
+          const ap = apercu(a, referenceDeLAnnee(meilleurs, an), nbTracks(a))
           return (
             <li key={a.albumId} data-album={a.albumId} data-deja={deja ?? 'non'} className={`rounded-xl border p-3 ${deja ? 'border-gris bg-gris/30 text-vert-sombre/60' : 'border-sage bg-fond'}`}>
               <label className="flex min-h-11 cursor-pointer items-start gap-3">
                 <input type="checkbox" className="mt-1 h-6 w-6 shrink-0" checked={selection.has(a.albumId)} onChange={() => bascule(a.albumId)} aria-label={`Choisir ${a.artiste} - ${a.titre}`} />
                 <span className="min-w-0 break-words">
                   <span className="font-titre font-semibold">{a.artiste}</span> — {a.titre}
-                  {deja && <span className="ml-2 text-sm font-semibold" data-testid="deja">{deja === 'id' ? 'déjà en base' : 'déjà en base (même nom)'}</span>}
+                  {deja && <span className="ml-2 text-sm font-semibold" data-testid="deja">{libelleDejaEnBase(deja, anneesEnBase(a, index))}</span>}
                 </span>
               </label>
               <p className="mt-1 text-sm" data-testid="apercu">

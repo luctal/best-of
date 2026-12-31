@@ -536,3 +536,59 @@ PROCHAIN POINT : série à part avant d'écrire des identifiants Deezer (écrase
 FENÊTRE : fermer
 
 cd ~/best-of && git push
+
+
+# Mission BO8 — référence provisoire en début d'année (niveau B)
+
+Début de mission 2026-12-31 19:03 UTC · LOURD (tests, build, banc sous `jeton_lourd.sh` ; code 75 reçu plusieurs fois, réessayé). HEAD au départ : a3e29ec (BO7). Aucun commit entre BO7 et BO8. Aucune écriture en base, aucun push, SQL non exécuté sur la vraie base.
+
+## Fait
+- `referenceDeLAnnee(meilleurs, annee)` (calculLogic.ts) : avant 2027 = réel ; dès 2027 = max(réel, réel de l'année précédente), valeur absente ignorée. Utilisée aux 4 endroits : aperçu et enregistrement (ecoute.tsx), modification de ligne (annee.tsx), `messageMeilleur`.
+- `annees` garde toujours le vrai meilleur score ; `recalculer_annee` rend le réel (null si l'année est vidée, géré côté appli).
+- Message « Nouveau meilleur score » seulement si la RÉFÉRENCE change (en 2027, un album sous 1,70 n'affiche rien).
+- Écran Année 2027+ : ligne « Notes provisoires : calculées sur le meilleur score de 2026 (1,70) » tant que la référence vient de l'année précédente.
+- Écoute « déjà en base » : détection inchangée ; si réaffiché, dit dans quelle année (« déjà en base en 2026 »).
+- Modification d'année vers une année où le même id Deezer existe : message clair « Cet album est déjà enregistré en 2027 : modifie ou supprime l'autre ligne. » (contrôle avant envoi + traduction de `albums_deezer_unique`).
+- `scripts/bo8/base.sql` : SQL de l'ordre, recopié tel quel, NON exécuté sur la vraie base.
+
+## Résultats (mesuré / attendu / verdict)
+| Contrôle | Attendu | Mesuré | Verdict |
+|---|---|---|---|
+| tsc | propre | propre | OK |
+| vitest complet | tout vert | 16 fichiers, 246 tests passés | OK |
+| 6 cœurs / 10 titres seul en 2027 | note 11,19 (réf. 1,70) | 11,19 | OK |
+| album 2027 à 1,75 | réf. 1,75, notes recalculées | idem | OK |
+| 2028 | part du réel 2027 même sous 1,70 | idem | OK |
+| 2026 et avant | inchangé | inchangé | OK |
+| année sans valeur | comportement actuel | idem | OK |
+| mutations (scripts/mutations_bo8.sh) | 12/12 mordues | 12/12 | OK |
+| PostgreSQL jetable (scripts/bo8/essai_sql.sh, schéma simulé) | tout vert | « TOUT EST VERT » (pas de surcharge, code invalide refusé, réel 2026 1,70, 2027 réel gardé, 2028 sur réel 2027, dernier album retiré → null, id nul = nouvelle ligne, index unique refuse le doublon) | OK |
+| banc navigateur 390 et 1100 px, horloge 05/01/2027 (A : 6/10 seul ; B : 20/20 > 1,70 ; C : déjà en base ; D : changement d'année en collision) | aperçu = note après enregistrement simulé ; « Notes provisoires » en 2027 sous 1,70, absente au-dessus et en 2026 | 34 OK, 0 KO (captures ~/bench_bo8/) | OK |
+| build | sans avertissement | « built », aucun avertissement | OK |
+| contrôle secrets | vide | « rien trouvé (94 fichiers) » | OK |
+
+Note banc : une première passe montrait B en rouge ; cause = données du banc (12 cœurs impossibles sur 10 titres), pas l'appli. Album remis à 20 titres / 20 cœurs (score 1,82, référence 1,83 arrondie au centième).
+
+## Défauts et risques du SQL (à lire avant toute application)
+1. `create or replace function ajouter_album` doit avoir EXACTEMENT la signature existante, sinon une surcharge est créée en silence : vérifier par \df sur la vraie base avant (non lue ici).
+2. L'INSERT d'ajouter_album ne renseigne pas `format_source`, alors que le recalcul filtre `format_source in ('2022','2023-2026','appli')` : les nouvelles lignes ne sont recalculées que si le défaut de la colonne est 'appli' (à vérifier).
+3. `modifier_album` n'est pas dans le SQL : un changement d'année sur un id existant donne une violation d'unicité brute côté serveur ; l'appli la prévient et la traduit.
+4. La ligne `annees` n'est supprimée que pour les années ≥ 2027 (ligne périmée gardée avant 2027 = comportement existant).
+5. Ordre appli / SQL : nouvelle appli + ancien SQL → seules les notes 2027 ne sont pas provisoires tant que le SQL n'est pas passé, rien ne casse ; nouveau SQL + ancienne appli → l'ancienne appli ne fait `Number(null)` que si une année est vidée (jamais depuis Écoute) ; signature d'ajouter_album inchangée. Ordre conseillé : SQL puis appli, ou l'inverse, sans casse dans les deux cas.
+6. L'index `albums_deezer_unique` est remplacé par (annee, deezer_album_id) : un id peut alors exister dans plusieurs années, voulu.
+
+## Non prouvé
+- Vraie base jamais touchée ni lue : signatures réelles, défaut de `format_source`, contenu réel de `annees` non vérifiés.
+- Essai SQL sur schéma simulé, pas sur la copie de la vraie base.
+- Aucun essai réel d'écriture en production.
+
+Copies retirées / gardées : aucune copie ~/wt créée ; ~/best-of gardé (modifications locales, commit local BO8 non poussé) ; ~/bench_bo8 et le PostgreSQL jetable (supprimé par trap) hors dépôt.
+
+## ÉTAT BO8 — 2026-12-31 20:03 Paris
+STATUT : code BO8 terminé et commité en local, SQL écrit non exécuté
+ATTEND : relecture du chat (SQL à appliquer par un geste C distinct, puis push)
+GESTE DE LUC : relire ce CR et `scripts/bo8/base.sql` dans le chat ; ne pas pousser avant
+PROCHAIN POINT : après relecture, GO pour le SQL (vérifier signature et format_source avant) puis push
+FENÊTRE : garder
+
+Ne pas pousser avant la relecture du chat

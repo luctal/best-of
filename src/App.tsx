@@ -112,7 +112,7 @@ export function App() {
               {annees.map((a) => <option key={a} value={a}>{a}</option>)}
             </select>
           </label>
-          <Annee annee={annee} meilleurs={meilleurs} api={api} surChange={recharger} surOuvrirAnnee={setAnnee} />
+          <Annee annee={annee} meilleurs={meilleurs} legers={legers} api={api} surChange={recharger} surOuvrirAnnee={setAnnee} />
         </>
       )}
       {legers && vue === 'ecoute' && api && <Ecoute legers={legers} meilleurs={meilleurs} api={api} surChange={recharger} />}

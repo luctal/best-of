@@ -1,6 +1,7 @@
 // BO7 : l'année d'un album = l'année de son premier ajout dans la playlist (heure de Paris), pas celle de l'enregistrement.
 import { describe, expect, it } from 'vitest'
-import { anneeEnCours, anneeProposee, apercu, meilleurDeLAnnee, regrouperParAlbum, type AlbumEcoute, type TitreDeezer } from './ecouteLogic'
+import { referenceDeLAnnee } from './calculLogic'
+import { anneeEnCours, anneeProposee, apercu, regrouperParAlbum, type AlbumEcoute, type TitreDeezer } from './ecouteLogic'
 
 // Instant donné en heure de Paris (hiver : UTC+1, décembre et janvier) -> secondes Unix.
 const parisHiver = (a: number, m: number, j: number, h: number, mi: number): number => Date.UTC(a, m - 1, j, h - 1, mi) / 1000
@@ -43,18 +44,19 @@ describe('année proposée', () => {
 
 describe('aperçu de la note : meilleur score de l\'année de l\'album', () => {
   const a: AlbumEcoute = { albumId: 1, artiste: 'X', titre: 'T', morceaux: 10, coeurs: 5, autreVersion: 0, moisEcoute: '2026-12-01', premierAjout: 1, dernierAjout: 1 }
-  const meilleurs = { 2026: 2, 2027: 1.2 } // score de l'album : 0,5 x 1,6 = ni l'un ni l'autre ne le dépasse
+  const meilleurs = { 2026: 2, 2027: 1.2 } // BO8 : la référence de 2027 est max(1,2 ; 2) = 2
   it('le meilleur score est celui de l\'année saisie', () => {
-    expect(meilleurDeLAnnee(meilleurs, 2026)).toBe(2)
-    expect(meilleurDeLAnnee(meilleurs, 2027)).toBe(1.2)
-    expect(meilleurDeLAnnee(meilleurs, 2030)).toBeNull() // année sans album : pas de meilleur score
-    expect(meilleurDeLAnnee(meilleurs, null)).toBeNull()
+    expect(referenceDeLAnnee(meilleurs, 2026)).toBe(2)
+    expect(referenceDeLAnnee(meilleurs, 2027)).toBe(2) // BO8 : héritée de 2026
+    expect(referenceDeLAnnee(meilleurs, 2030)).toBeNull() // année sans album : pas de meilleur score
+    expect(referenceDeLAnnee(meilleurs, null)).toBeNull()
   })
   it('la note change quand l\'année change', () => {
-    const en2026 = apercu(a, meilleurDeLAnnee(meilleurs, 2026), null)
-    const en2027 = apercu(a, meilleurDeLAnnee(meilleurs, 2027), null)
+    const en2026 = apercu(a, referenceDeLAnnee(meilleurs, 2026), null)
+    const en2027 = apercu(a, referenceDeLAnnee(meilleurs, 2027), null)
     expect(en2026.meilleur).toBe(2)
-    expect(en2027.meilleur).toBe(1.2)
-    expect(en2027.note).not.toBe(en2026.note)
+    expect(en2027.meilleur).toBe(2)
+    expect(en2027.note).toBe(en2026.note) // BO8 : 2027 hérite du meilleur score de 2026
+    expect(apercu(a, referenceDeLAnnee({ 2025: 2, 2026: 1.2 }, 2026), null).meilleur).toBe(1.2) // avant 2027 : réel de l'année seul
   })
 })

@@ -1,6 +1,6 @@
 // Mode admin de l'écran Année : validation de la saisie, valeurs envoyées à modifier_album. Sans React, sans réseau.
 import { meilleurScore, note, score } from './calculLogic'
-import type { Album } from './types'
+import type { Album, AlbumLeger } from './types'
 
 export interface Saisie {
   titre: string
@@ -44,7 +44,7 @@ function entierOuVide(s: string): number | null | 'invalide' {
 // Formats dont le score et la note suivent la règle de calcul de l'appli.
 export const recalculable = (format: string): boolean => format === 'appli' || format === '2023-2026'
 
-// meilleurAnnee : meilleur score de l'année de destination (table annees), sert à la note des lignes recalculables.
+// meilleurAnnee : RÉFÉRENCE de l'année de destination (referenceDeLAnnee, BO8), sert à la note des lignes recalculables.
 export function valider(ligne: Album, s: Saisie, meilleurAnnee: number | null): Validation {
   const artiste = s.artiste.trim()
   if (artiste === '') return { ok: false, message: "L'artiste est obligatoire." }
@@ -81,3 +81,10 @@ export function anneesARecalculer(ligne: Album, nouvelleAnnee: number | null): n
   if (!recalculable(ligne.format_source)) return []
   return [...new Set([ligne.annee, ...(nouvelleAnnee === null ? [] : [nouvelleAnnee])])]
 }
+
+// BO8 : une autre ligne a déjà le même identifiant Deezer dans l'année visée (l'index unique de la base est par année et par identifiant).
+export function doublonDansAnnee(legers: readonly Pick<AlbumLeger, 'id' | 'annee' | 'deezer_album_id'>[], ligne: Pick<Album, 'id' | 'deezer_album_id'>, annee: number): boolean {
+  return ligne.deezer_album_id !== null && legers.some((l) => l.id !== ligne.id && l.annee === annee && l.deezer_album_id === ligne.deezer_album_id)
+}
+
+export const messageDoublon = (annee: number): string => `Cet album est déjà enregistré en ${annee} : modifie ou supprime l'autre ligne.`
