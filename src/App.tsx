@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiReelle, oublierCode } from './adminApi'
 import { estAdresseAllTime, HASH_ALL_TIME } from './allTimeLogic'
 import { anneesDisponibles } from './anneeLogic'
@@ -25,13 +25,19 @@ export function App() {
   const [code, setCode] = useState<string | null>(null)
   const [export_, setExport] = useState<'repos' | 'encours'>('repos')
 
+  const derniereAnnee = useRef<number | null>(null) // année la plus récente connue
+
   const recharger = useCallback(() => {
     Promise.all([chargerLegers(), chargerMeilleurs()]).then(
       ([l, m]) => {
         setErreur(null)
         setLegers(l)
         setMeilleurs(m)
-        setAnnee((a) => a ?? anneesDisponibles(l.map((x) => x.annee))[0] ?? null)
+        // Année ouverte par défaut : la plus récente. Si une année plus récente apparaît (premier album de 2027), elle devient celle de l'écran Année.
+        const recente = anneesDisponibles(l.map((x) => x.annee))[0] ?? null
+        const avant = derniereAnnee.current
+        derniereAnnee.current = recente
+        setAnnee((a) => (a === null || (recente !== null && avant !== null && recente > avant) ? recente : a))
       },
       (e) => setErreur(traduireErreur(e)),
     )

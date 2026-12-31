@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Api } from './adminApi'
 import { formaterMois, formaterNombre } from './calculLogic'
 import { lireEcoute, lireFichesAlbums, type FicheAlbum } from './deezer'
-import { albumsAffiches, anneeEnCours, apercu, dejaEnBase, indexerBase, libelleChangement, libelleMasques, libelleAutreVersion, libelleMiseAJour, ligneAEnregistrer, MESSAGE_LECTURE, messageMeilleur, partagerAlbums, preparerEnregistrement, regrouperParAlbum, selectionConservee, titresAimes, type AlbumEcoute } from './ecouteLogic'
+import { albumsAffiches, anneeProposee, apercu, meilleurDeLAnnee, dejaEnBase, indexerBase, libelleChangement, libelleMasques, libelleAutreVersion, libelleMiseAJour, ligneAEnregistrer, MESSAGE_LECTURE, messageMeilleur, partagerAlbums, preparerEnregistrement, regrouperParAlbum, selectionConservee, titresAimes, type AlbumEcoute } from './ecouteLogic'
 import { traduireErreur } from './erreursLogic'
 import type { AlbumLeger } from './types'
 
@@ -86,7 +86,7 @@ export function Ecoute({ legers, meilleurs, api, surChange }: Props) {
 
   const index = useMemo(() => indexerBase(legers), [legers])
 
-  const edition = (a: AlbumEcoute): Edition => editions[a.albumId] ?? { titre: a.titre, annee: String(anneeEnCours()) }
+  const edition = (a: AlbumEcoute): Edition => editions[a.albumId] ?? { titre: a.titre, annee: String(anneeProposee(a)) }
   const anneeNum = (e: Edition): number | null => (/^\d{4}$/.test(e.annee.trim()) ? Number(e.annee) : null)
   const nbTracks = (a: AlbumEcoute) => lecture?.fiches.get(a.albumId)?.nbTracks ?? null
 
@@ -152,7 +152,7 @@ export function Ecoute({ legers, meilleurs, api, surChange }: Props) {
     const annees = new Set<number>()
     for (const a of prep.albums) {
       const ed = edition(a)
-      const ligne = ligneAEnregistrer(a, { titre: ed.titre, annee: anneeNum(ed) }, meilleurs[anneeNum(ed) ?? 0] ?? null, nbTracks(a))
+      const ligne = ligneAEnregistrer(a, { titre: ed.titre, annee: anneeNum(ed) }, meilleurDeLAnnee(meilleurs, anneeNum(ed)), nbTracks(a))
       if (!ligne) {
         nouveauxEchecs.push({ albumId: a.albumId, nom: `${a.artiste} - ${ed.titre}`, message: 'Titre ou année manquant.' })
         continue
@@ -211,7 +211,7 @@ export function Ecoute({ legers, meilleurs, api, surChange }: Props) {
           const deja = dejaEnBase(a, index)
           const ed = edition(a)
           const an = anneeNum(ed)
-          const ap = apercu(a, an === null ? null : (meilleurs[an] ?? null), nbTracks(a))
+          const ap = apercu(a, meilleurDeLAnnee(meilleurs, an), nbTracks(a))
           return (
             <li key={a.albumId} data-album={a.albumId} data-deja={deja ?? 'non'} className={`rounded-xl border p-3 ${deja ? 'border-gris bg-gris/30 text-vert-sombre/60' : 'border-sage bg-fond'}`}>
               <label className="flex min-h-11 cursor-pointer items-start gap-3">
@@ -222,7 +222,7 @@ export function Ecoute({ legers, meilleurs, api, surChange }: Props) {
                 </span>
               </label>
               <p className="mt-1 text-sm" data-testid="apercu">
-                {ap.coeurs} cœurs{a.autreVersion > 0 && <span data-testid="autre-version"> ({libelleAutreVersion(a.autreVersion)})</span>} · {ap.morceaux} morceaux · score {formaterNombre(ap.score, 2)} · note {formaterNombre(ap.note, 2)} · {formaterMois(ap.mois) || 'mois inconnu'}
+                {ap.coeurs} cœurs{a.autreVersion > 0 && <span data-testid="autre-version"> ({libelleAutreVersion(a.autreVersion)})</span>} · {ap.morceaux} morceaux · score {formaterNombre(ap.score, 2)} · note {formaterNombre(ap.note, 2)} · {formaterMois(ap.mois) || 'mois inconnu'} · <strong data-testid="annee-album">année {an ?? '?'}</strong>
                 {ap.ecart && <span className="ml-2 text-ambre">écart : {nbTracks(a)} titres sur Deezer</span>}
               </p>
               {selection.has(a.albumId) && (

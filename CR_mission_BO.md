@@ -477,3 +477,62 @@ PROCHAIN POINT : BO7 (année = année de l'ajout dans la playlist), non commenc�
 FENÊTRE : fermer
 
 cd ~/best-of && git push
+
+## Mission BO7
+
+L'année d'un album = l'année de son ajout dans la playlist (niveau B). GO de Luc dans la session (« GO BO7 »), après le push de BO6 (8ecdc20 : aucun autre commit depuis f3572e1 que ceux de BO6). Aucune écriture en base, aucun changement de schéma, aucun push. LOURD (bancs sous jeton, plusieurs codes 75 puis jeton pris).
+
+### Fait
+- `anneeProposee(album, maintenant)` (ecouteLogic.ts, logique pure) : année de `moisEcoute` (AAAA-MM-01, premier ajout du titre le plus ancien, heure de Paris, calcul de BO2 inchangé) ; date absente : `anneeEnCours` (règle actuelle) ; commentaire de `anneeEnCours` mis à jour. Champ « Année » toujours modifiable à la main.
+- Écran Écoute : l'année par défaut de l'édition vient de `anneeProposee` ; chaque album de la liste affiche « année N » dans l'aperçu, sans le cocher.
+- Aperçu de la note : `meilleurDeLAnnee(meilleurs, année saisie)` (nouvelle fonction pure, utilisée pour l'aperçu et pour la ligne enregistrée) : le meilleur score est celui de l'année de l'album, pas de l'année en cours.
+- Écran Année : après l'enregistrement d'un premier album d'une année plus récente, cette année devient l'année ouverte (App.tsx : plus récente année connue). Au chargement, c'était déjà la plus récente.
+- Contrôles en lecture seule : `scripts/bo7/recalculer_annee.sql` (voir note), `scripts/bo7/anciens_ajouts.mjs`.
+
+### Tests (heure de Paris) : tous verts, 224 (9 nouveaux : src/anneeEcoute.test.ts)
+| Cas | Mesuré | Verdict |
+|---|---|---|
+| ajout le 31/12/2026 à 23 h 59 | 2026 | OK |
+| ajout le 01/01/2027 à 0 h 01 (encore le 31/12 en UTC) | 2027 | OK |
+| ajout le 28/12/2026, enregistré le 05/01/2027 | 2026 (l'ancienne règle donnait 2027) | OK |
+| titres à cheval sur 2026 et 2027, dans les deux ordres de lecture | 2026 (premier ajout) | OK |
+| date absente | année en cours de Paris (2026 à 23 h 30 UTC le 31/12 = minuit passé à Paris : 2027) | OK |
+| meilleur score | celui de l'année saisie ; année sans album : aucun ; la note change avec l'année | OK |
+Mutations (scripts/mutations_bo7.sh) : 6 sur 6 mordent : fuseau de la date d'ajout (UTC), plus récent au lieu du plus ancien, source = horloge au lieu de la date d'ajout, repli figé, fuseau du repli, meilleur score figé sur 2026.
+
+### Banc (scripts/bo7/banc.mjs, 390 et 1100 px, horloge fixée au 05/01/2027 12:00 Paris ; playlist, cœurs, fiches Deezer et table annees simulés ; rpc simulées : verifier_code, ajouter_album, recalculer_annee ; base réelle lue pour le reste ; captures ~/bench_bo7/) : 30 contrôles, tous OK
+| Contrôle | Mesuré | Verdict |
+|---|---|---|
+| album de décembre (20/12/2026) / de janvier (03/01/2027) | année 2026 / 2027, visible sans cocher | OK |
+| à cheval (02/01 et 30/12) ; 01/01/2027 00:01 ; 31/12/2026 23:59 ; sans date | 2026 ; 2027 ; 2026 ; 2027 | OK |
+| note de l'aperçu | décembre : 1,90 (meilleur score 2026 = 5) ; janvier : 19,81 (2027 sans album : l'album est son propre meilleur) ; même fiche saisie en 2027 : 19,81 | OK |
+| enregistrement simulé du premier album de 2027 | p_annee 2027, date_ecoute 2027-01-01, deezer_album_id 9002, recalculer_annee(2027) seul | OK |
+| écran Année ensuite | 2027 en tête de la liste des années et ouvert par défaut, 1 album | OK |
+| écriture | aucun appel non simulé ; ajouter_album intercepté, jamais envoyé | OK |
+Un premier passage a donné 2 rouges (390 et 1100 px) : c'était l'attente du banc (j'avais supposé un meilleur score de 2027 avant tout album de 2027) ; l'appli était juste ; attente corrigée, rejoué vert.
+
+### Albums de la playlist non enregistrés dont l'ajout date de 2025 ou avant
+**Aucun.** Playlist lue en direct (462 titres, 41 albums), 39 albums à traiter, tous ajoutés en 2026 (`node scripts/bo7/anciens_ajouts.mjs`, lecture seule). Rien à trancher.
+
+### Contrôles
+| Contrôle | Résultat |
+|---|---|
+| Vitest | 224 verts (15 fichiers) |
+| Build | `npm run build` sans avertissement |
+| Secrets | controle_secrets.sh : rien trouvé (89 fichiers) |
+
+### Note sur le fichier SQL
+L'ordre de mission que j'ai reçu ne décrivait pas `scripts/bo7/recalculer_annee.sql`. Je l'ai écrit comme quatre requêtes de contrôle en lecture seule (années et nombre d'albums, meilleur score par année, années orphelines, doublons de deezer_album_id entre années). Il n'appelle pas `recalculer_annee` et n'a pas été exécuté. Si Luc attendait autre chose (par exemple l'appel de recalculer_annee pour 2027), c'est à redire : cela écrit en base, donc hors de cette mission.
+
+Non prouvé : la fonction de la base `recalculer_annee(2027)` sur une vraie année neuve (simulée au banc) ; l'écriture réelle de `ajouter_album` pour 2027 ; le comportement avec la vraie horloge du 1er janvier. Rappel BO6 (à corriger avant toute écriture des identifiants) : `ajouter_album` écrase la ligne de même `deezer_album_id`, même d'une autre année ; l'écran Écoute enregistre déjà cet identifiant : un album de décembre 2026 déjà en base sous le même identifiant serait écrasé par un enregistrement de 2027.
+
+Copies retirées / gardées : aucune copie ~/wt ; ~/bench_bo7 gardé hors dépôt.
+
+## ÉTAT BO7 — 2026-12-31 18:58 Paris
+STATUT : terminée (code, tests, mutations, banc, build), commit local, rien poussé
+ATTEND : Luc relit puis pousse ; décide si le SQL correspond à ce qu'il voulait
+GESTE DE LUC : `cd ~/best-of && git push`
+PROCHAIN POINT : série à part avant d'écrire des identifiants Deezer (écrasement par ajouter_album)
+FENÊTRE : fermer
+
+cd ~/best-of && git push

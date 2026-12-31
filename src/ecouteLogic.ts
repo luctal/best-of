@@ -181,10 +181,21 @@ export function libelleMasques(n: number): string {
   return `${n} album${n > 1 ? 's' : ''} déjà en base masqué${n > 1 ? 's' : ''}`
 }
 
-// Année proposée : l'année en cours (heure de Paris) au moment de l'enregistrement, modifiable. Jamais la date de sortie.
+// Année en cours (heure de Paris). Depuis BO7 ce n'est plus l'année proposée pour un album : elle ne sert que de repli quand la date
+// d'ajout à la playlist manque (voir anneeProposee). Jamais la date de sortie de l'album.
 export function anneeEnCours(maintenant: Date = new Date()): number {
   return Number(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric' }).format(maintenant))
 }
+
+// BO7 : année proposée pour un album = année de son premier ajout dans la playlist (moisEcoute, AAAA-MM-01, heure de Paris :
+// le titre le plus ancien de l'album), et non l'année du jour de l'enregistrement. Date d'ajout absente : année en cours. Modifiable à la main.
+export function anneeProposee(a: Pick<AlbumEcoute, 'moisEcoute'>, maintenant: Date = new Date()): number {
+  const m = /^(\d{4})-\d{2}-\d{2}$/.exec(a.moisEcoute ?? '')
+  return m ? Number(m[1]) : anneeEnCours(maintenant)
+}
+
+// Meilleur score de l'année de l'album (pour l'aperçu de la note) : celui de l'année saisie, pas celui de l'année en cours.
+export const meilleurDeLAnnee = (meilleurs: Readonly<Record<number, number>>, annee: number | null): number | null => (annee === null ? null : (meilleurs[annee] ?? null))
 
 export interface Edition {
   titre: string
