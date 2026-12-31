@@ -192,7 +192,7 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
   }
   const dernierBalayage = useRef(-Infinity)
   function surClic() {
-    if (performance.now() - dernierBalayage.current < 400) return // un balayage n'ouvre jamais la modification
+    if (performance.now() - dernierBalayage.current < 200) return // un balayage n'ouvre jamais la modification
     if (admin && album) surEdition(album)
   }
 
@@ -227,7 +227,7 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
         onClick={surClic}
         {...(admin ? { role: 'button', tabIndex: 0, onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && surEdition(album) } : {})}
       >
-        <div className="mx-auto" style={{ width: 'min(100%, 17rem, 34vh)' }}>
+        <div className="mx-auto" style={{ width: 'min(100%, 17rem, 30vh)' }}>
           {p !== undefined && p !== NEUTRE ? (
             <img
               key={album.id}

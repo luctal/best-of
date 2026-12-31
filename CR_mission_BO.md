@@ -423,3 +423,57 @@ PROCHAIN POINT : rejouer `node scripts/bo6/banc.mjs liste rapide coupe recherche
 FENÊTRE : garder
 
 cd ~/best-of && git push
+
+## Mission BO6 — suite et clôture (31/12/2026 18:15 Paris)
+GO de Luc reçu dans la session (« GO BO6, suite »). Décisions notées : flèche droite = suivant, gauche = précédent (validé) ; aucune écriture en base, aucun push, BO7 non commencée. Jeton PL192 : pris plusieurs fois après des codes 75 (jusqu'à 5 essais de 540 s), rendu à chaque fois.
+
+### Banc (scripts/bo6/banc.mjs, base réelle en lecture, Deezer réel, gestes tactiles CDP ; captures et résultats hors dépôt : ~/bench_bo6/, 41 Mo)
+| Partie | Mesuré | Verdict |
+|---|---|---|
+| parcours 2006 / 2010 / 2021 / 2026 | ordre et numéros identiques à la base (69 / 186 / 230 / 140 albums) ; ex aequo 0 / 47 / 220 / 59, tous visités ; 51 « non classé » en 2010, à la fin | OK |
+| geste 360 et 390 | n° 1 ; gauche → 2e, 3e ; droite → retour ; petit geste, vertical, diagonale : rien ; bornes : la carte résiste (26 px) ; boutons 44 px ; mode retenu ; année changée → n° 1 ; sans localStorage ; reduced-motion sans transition, 140 ms sinon ; PC : flèches, saisie sans effet, souris | OK |
+| liste (cartes 360/390, tableau 1100) | numéro conforme sur chaque carte et ligne de 2006, 2009, 2015, 2021, 2026 ; inchangé en triant par artiste ; colonne Rang première et triable ; pas de « rang N » répété en 2006-2009 ; mots coupés / défilement horizontal : aucun | OK (57) |
+| balayages rapides 2026 et 2024 | image = album affiché (Deezer vérifié : Opus Kink, Los Campesinos!) ; 0 incohérence observée par MutationObserver ; un balayage pendant l'animation est ignoré (un geste = un album : 10 balayages → 5 albums) | OK |
+| Deezer coupé 2024 et 2026 | image neutre avec le nom de l'artiste, navigation geste / clavier / bouton intacte, panne non mémorisée | OK |
+| recherche en mode Pochettes | Weezer 2008 : année 2008 ouverte, bon album (id 220, n° 76 sur 118) ; même année : bon album ; recherche BO5 en Liste : 9 résultats comme la base | OK |
+| admin (simulé : verifier_code seul, tout autre rpc refusé) 390 et 1100 | balayage et petit geste n'ouvrent pas la modification ; toucher la carte l'ouvre ; 0 écriture | OK (un rouge au 1er passage à 1100 : fenêtre anti-clic de 400 ms trop longue, ramenée à 200 ms, rejoué vert) |
+| mise en page 360 / 390 / 1100 (n° 1 et 3 plus longs noms de 2026, 2015, 2006) | à 390 × 800 la page tient sans défiler ; défilement horizontal, mots coupés, cibles < 44 px : aucun | OK (72) après un rouge : 3 noms très longs dépassaient de 13 px, pochette réduite de 34 vh à 30 vh |
+
+### Pochettes : 30 premiers de 2011, 2016, 2021, 2024
+La comparaison artiste / album utilise `normaliserNom` : casse, accents, ponctuation (« & » = « and ») et mentions entre parenthèses ou crochets sont ignorés. **Oui.** Premier passage : cette règle donnait la pochette de « Weezer (Blue Album) » à « Weezer (White Album) » et celle d'un « (3rd Street DJ Mix) » à Moby. Correctif (pochetteLogic.mentionsCompatibles, testé, mutation qui mord) : on ignore toujours la mention, sauf si les deux titres en portent et qu'elles diffèrent, ou si Deezer en ajoute une qui n'est pas une édition (deluxe, expanded, remaster, bonus, anniversary, edition, reissue). Une édition deluxe seule reste acceptée. Après correctif : 0 pochette douteuse (contrôle par la fiche Deezer de chaque image).
+
+| Année | Trouvées | Refus (cause) |
+|---|---|---|
+| 2011 | 23 / 30 | n°2 Hassaan Mackey & Apollo Brown « Daily Bread », n°4 Rapture « In The Grace Of Your Love », n°6 Danger Mouse & Daniele Luppi « Rome », n°12 Kanye West & Jay-Z « Watch The Throne » : même titre mais artiste Deezer différent (crédit d'artistes ou ordre) ; n°9 Wugazi « 13 Chambers » : Deezer ne renvoie rien ; n°22 Vaccines : seule l'édition « (B-Sides) » existe, mention différente ; n°25 Chilly Gonzales « The Unspeakable » : titre Deezer « The Unspeakable Chilly Gonzales » |
+| 2016 | 26 / 30 | n°6 Oscar « Cut & Paste » : Deezer « Cut and Paste » avec artiste voisin ; n°10 Young Thug « No, My Name is JEFFERY » : rien chez Deezer ; n°15 Aldous Harding « Aldous Hardling » : faute de frappe dans la base (Deezer : Aldous Harding) ; n°26 The Trash Can Sinatras : Deezer écrit « Trashcan Sinatras », titre non trouvé |
+| 2021 | 23 / 30 | n°1 Emily Loizeau « Silent » et n°11 La Femme « Paradigme » (Deezer : Paradigmes), Lana Del Rey « Blue Banister » (Deezer : Banisters) : titre de la base différent ; n°1 Apollo Brown, Stalley « Blacklight » et n°11 Cohen Solal / Lindsay / Glover « Outside » : rien chez Deezer ; n°11 Sufjan Stevens & Angelo de Augustine « A Beginner's Mind » : artiste voisin ; n°11 « Julie Armanet » : faute de frappe (Juliette Armanet) |
+| 2024 | 25 / 30 | n°2 « Royel Ortis » (Deezer : Royel Otis) : faute de frappe ; n°3 Jungle Jack « Jugle des Illusions Vol2 » : faute de frappe dans le titre ; n°4 Waxahatchee « Right Back To It » : Deezer ne liste que « Tigers Blood » ; n°6 Awon & Phoniks : artiste voisin ; n°10 « Supreme Dump Legend : Soul Cook Saga — Cookin Soul… » : artiste mal découpé dans la base |
+Total : 97 trouvées sur 120 (81 %). Aucun refus n'affiche une autre pochette : l'image neutre porte le nom de l'artiste et de l'album. Détail : scripts/bo6/cause_refus.mjs ; pistes (non faites) : accepter l'inversion des artistes d'un crédit commun, corriger les fautes de frappe en base (Luc).
+
+### Titres 2006-2010 (partie D)
+scripts/bo6/titres_2006_2010.csv, 588 lignes, lecture seule. Par année : unique / plusieurs / introuvable = 2006 : 28 / 27 / 14 ; 2007 : 38 / 24 / 13 ; 2008 : 55 / 41 / 22 ; 2009 : 54 / 60 / 26 ; 2010 : 85 / 61 / 40. 59 lignes signalent une variante de nom d'artiste. Un album complet passe avant un EP. À relire par Luc avant écriture en base (a_verifier = true). Un « plusieurs » propose le plus ancien de la fenêtre : jamais à écrire sans relecture.
+
+### À corriger avant toute écriture des identifiants (décision du chat, rien corrigé dans BO6)
+Remplir `deezer_album_id` change la détection « déjà en base » de l'écran Écoute, et `ajouter_album` écrase la ligne existante de même identifiant, même d'une autre année. À traiter dans une série à part avant d'écrire des identifiants.
+
+### Contrôles
+| Contrôle | Résultat |
+|---|---|
+| Vitest | 215 verts (14 fichiers), dont 55 nouveaux (rang, ordre, geste, pochettes, titres) |
+| Mutations | scripts/mutations_bo6.sh : 19 sur 19 mordent (rang 2021, ex aequo, ordre, seuil du geste, bornes, sens, résistance, 4 pochettes, mentions White / Blue, flèches, fenêtre de date, singles, live) ; deux mutations mal écrites au 1er passage corrigées ; sources restaurées |
+| Build | `npm run build` sans avertissement |
+| Secrets | controle_secrets.sh : rien trouvé (87 fichiers) |
+| Export Excel | inchangé (colonnesExport / triExport, tests existants verts) |
+
+Non prouvé : ressenti du geste sur le vrai téléphone (Luc l'essaie après le push) ; temps de réponse de Deezer en production ; les parties geste / parcours / liste / rapide / coupe / recherche ont été jouées avant le correctif des mentions et de la taille de la pochette (sans effet sur elles) ; Deezer peut changer ses catalogues d'un jour à l'autre (les 97 sur 120 sont un instantané du 31/12/2026).
+
+Copies retirées / gardées : aucune copie ~/wt (travail dans ~/best-of, hors file PL154) ; ~/bench_bo6 (41 Mo, captures et cache Deezer) gardé hors dépôt.
+
+## ÉTAT BO6 — 2026-12-31 18:15 Paris
+STATUT : terminée (code, bancs, mutations, build), commits locaux, rien poussé
+ATTEND : Luc relit la liste des titres (CSV), essaie le geste sur son téléphone, puis pousse
+GESTE DE LUC : `cd ~/best-of && git push`
+PROCHAIN POINT : BO7 (année = année de l'ajout dans la playlist), non commencée
+FENÊTRE : fermer
+
+cd ~/best-of && git push

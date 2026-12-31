@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choisirPochette, cleCache, decalage, decision, ecrireCache, estToucher, indicePourId, indicesACharger, lireCache, lireMode, nouvelIndice, requetesDeezer, toucheNavigation, urlPochetteDeezer, type Geste } from './pochetteLogic'
+import { choisirPochette, mentions, mentionsCompatibles, cleCache, decalage, decision, ecrireCache, estToucher, indicePourId, indicesACharger, lireCache, lireMode, nouvelIndice, requetesDeezer, toucheNavigation, urlPochetteDeezer, type Geste } from './pochetteLogic'
 import type { Candidat } from './morceauxLogic'
 
 const g = (p: Partial<Geste>): Geste => ({ dx: 0, dy: 0, dureeMs: 300, largeur: 390, indice: 5, total: 20, ...p })
@@ -110,6 +110,24 @@ describe('pochette : jamais celle d’un autre album', () => {
   it('version instrumentale ou remix écartée', () => {
     expect(choisirPochette('Weezer', 'Pinkerton', [cand({ id: 1, titre: 'Pinkerton (Instrumental)' }), cand({ id: 2 })])?.id).toBe(2)
     expect(choisirPochette('Weezer', 'Pinkerton', [cand({ id: 1, titre: 'Pinkerton (Remix)' })])).toBeNull()
+  })
+  it('mentions entre parenthèses ignorées quand elles ne distinguent rien', () => {
+    expect(choisirPochette('Weezer', 'Pinkerton (1996)', [cand({ id: 5 })])?.id).toBe(5)
+    expect(choisirPochette('Weezer', 'Pinkerton', [cand({ id: 6, titre: 'Pinkerton (Deluxe Edition)' })])?.id).toBe(6)
+    expect(choisirPochette('Weezer', 'Pinkerton', [cand({ id: 6, titre: 'Pinkerton [Remastered]' })])?.id).toBe(6)
+  })
+  it('deux albums qui ne diffèrent que par la mention : refusés (Weezer Blue / White)', () => {
+    expect(choisirPochette('Weezer', 'Weezer (White Album)', [cand({ titre: 'Weezer (Blue Album)' })])).toBeNull()
+    expect(choisirPochette('Weezer', 'Weezer (White Album)', [cand({ id: 3, titre: 'Weezer (Blue Album)' }), cand({ id: 4, titre: 'Weezer (White Album)' })])?.id).toBe(4)
+  })
+  it('mention de version de Deezer absente de la base : refusée', () => {
+    expect(choisirPochette('Moby', 'Always centered at night', [cand({ artiste: 'Moby', titre: 'always centered at night (3rd Street DJ Mix)' })])).toBeNull()
+  })
+  it('mentions : lecture', () => {
+    expect(mentions('A (B c) [D]')).toEqual(['b c', 'd'])
+    expect(mentionsCompatibles('A', 'A')).toBe(true)
+    expect(mentionsCompatibles('A (x)', 'A (X)')).toBe(true)
+    expect(mentionsCompatibles('A (x)', 'A')).toBe(true)
   })
   it('aucun candidat : refusé', () => {
     expect(choisirPochette('Weezer', 'Pinkerton', [])).toBeNull()

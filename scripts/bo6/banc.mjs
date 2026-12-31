@@ -328,7 +328,7 @@ if (veut('liste')) {
 // ========== 5. Dix balayages rapides : la pochette affichée est celle de l'album affiché ==========
 async function verifierDeezer(idDeezer, artiste, album) {
   const f = await (await fetch(`https://api.deezer.com/album/${idDeezer}`)).json()
-  const n = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  const n = (t) => String(t ?? '').replace(/[\(\[][^\)\]]*(deluxe|expanded|remaster|bonus|anniversary|edition)[^\)\]]*[\)\]]/gi, ' ').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim()
   return { ok: n(f.artist?.name) === n(artiste) && n(f.title) === n(album), deezer: `${f.artist?.name} — ${f.title}` }
 }
 if (veut('rapide')) {
@@ -466,7 +466,7 @@ if (veut('admin')) {
     if (tactile) { await glisser(s, -30, 0, 300); await attendreRepos(s.p) }
     else {
       const box = await s.p.locator('[data-testid=carte-pochette]').boundingBox()
-      await s.p.mouse.move(box.x + box.width / 2, box.y + 100); await s.p.mouse.down(); await s.p.mouse.move(box.x + box.width / 2 - 25, box.y + 100); await s.p.mouse.up(); await pause(300)
+      await s.p.mouse.move(box.x + box.width / 2, box.y + 100); await s.p.mouse.down(); await s.p.mouse.move(box.x + box.width / 2 - 25, box.y + 100); await s.p.mouse.up(); await pause(500)
     }
     noter(`${L} admin : petit geste`, 'fenêtre fermée', `fenêtres ${await s.p.locator('[role=dialog]').count()}`, (await s.p.locator('[role=dialog]').count()) === 0)
     if (tactile) await s.p.locator('[data-testid=carte-pochette]').tap({ position: { x: 60, y: 60 } }); else await s.p.locator('[data-testid=carte-pochette]').click({ position: { x: 60, y: 60 } })
@@ -523,7 +523,7 @@ if (veut('pochettes')) {
     const { ordre, total } = attendu(await base(annee), annee)
     const s = await nouvelleSession(b, 390, { reducedMotion: 'reduce' })
     await ouvrir(s, annee, 'pochettes')
-    const trouvees = [], sans = [], faux = []
+    const trouvees = [], sans = [], faux = [], sansDetail = []
     for (let k = 0; k < 30; k++) {
       await s.p.waitForFunction(() => { const c = document.querySelector('[data-testid=carte-pochette]'); return c && (c.querySelector('[data-testid=pochette-image]') || c.querySelector('[data-testid=pochette-neutre]')?.dataset.chargement === 'non') }, null, { timeout: 30000 })
       await pause(250)
@@ -536,10 +536,10 @@ if (veut('pochettes')) {
         trouvees.push(k + 1)
         if (a.deezer_album_id === null && !v.ok) faux.push(`n°${a.rang} ${a.artiste} — ${a.album} : image = « ${v.deezer} »`)
         if (a.deezer_album_id !== null && idD !== a.deezer_album_id) faux.push(`n°${a.rang} : identifiant ${idD} ≠ ${a.deezer_album_id}`)
-      } else sans.push(`n°${a.rang} ${a.artiste} — ${a.album ?? '(sans titre)'}`)
+      } else { sansDetail.push({ id: a.id, rang: a.rang, artiste: a.artiste, album: a.album }); sans.push(`n°${a.rang} ${a.artiste} — ${a.album ?? '(sans titre)'}`) }
       if (k < 29) await s.p.keyboard.press('ArrowRight')
     }
-    bilan.push({ annee, trouvees: trouvees.length, sans, faux })
+    bilan.push({ annee, trouvees: trouvees.length, sans, sansDetail, faux })
     noter(`${annee} : 30 premiers, pochettes trouvées`, 'nombre trouvé ; aucune pochette d\'un autre album', `${trouvees.length} sur 30 ; sans pochette : ${sans.length ? sans.join(' ; ') : 'aucun'} ; pochettes douteuses : ${faux.length ? faux.join(' ; ') : 'aucune'}`, faux.length === 0)
     await s.ctx.close()
   }

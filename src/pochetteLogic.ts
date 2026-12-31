@@ -1,5 +1,5 @@
 // BO6 : mode « Pochettes » de l'écran Année. Logique pure : geste, voisins, cache, choix de la pochette, mode retenu. Sans React, sans DOM, sans réseau.
-import { choisirCandidat, type Candidat } from './morceauxLogic'
+import { choisirCandidat, motVersion, type Candidat } from './morceauxLogic'
 import { simplifier } from './allTimeLogic'
 
 export type Mode = 'liste' | 'pochettes'
@@ -83,8 +83,28 @@ export interface ChoixPochette {
 
 // Pochette acceptée seulement si l'artiste ET l'album Deezer sont égaux (après normalisation) à ceux de la base : « sur » ou « choix » (plusieurs éditions identiques).
 // « approche » (un nom qui en contient un autre : « Coeur » / « Coeur Encore ») = confiance insuffisante : image neutre, jamais la pochette d'un autre album.
+// Mentions entre parenthèses ou crochets, normalisées : « Weezer (White Album) » -> ['white album'].
+export const mentions = (titre: string): string[] => [...titre.matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)].map((m) => simplifier(m[1] ?? m[2] ?? '').replace(/[^a-z0-9]+/g, ' ').trim()).filter(Boolean)
+const MENTION_EDITION = /\b(deluxe|expanded|remaster\w*|bonus|anniversary|edition|reissue)\b/
+
+// Les mentions entre parenthèses sont ignorées pour reconnaître le titre (normaliserNom), SAUF quand elles distinguent deux albums :
+// deux mentions différentes (« White Album » / « Blue Album »), ou une mention de Deezer qui n'est pas une édition (« 3rd Street DJ Mix »).
+export function mentionsCompatibles(album: string, titreDeezer: string): boolean {
+  const a = mentions(album)
+  const d = mentions(titreDeezer)
+  if (d.length === 0) return true
+  if (a.length > 0) return a.join('|') === d.join('|')
+  return d.every((m) => MENTION_EDITION.test(m))
+}
+
 export function choisirPochette(artiste: string, album: string, candidats: readonly Candidat[]): ChoixPochette | null {
-  const c = choisirCandidat(artiste, album, candidats, true)
+  const compatibles = candidats.filter((x) => mentionsCompatibles(album, x.titre))
+  let c = choisirCandidat(artiste, album, compatibles, true)
+  if (c.confiance !== 'sur' && c.confiance !== 'choix') {
+    // seule une édition deluxe / expanded / bonus existe : sa pochette est celle de l'album ; instrumental, remix, live restent écartés
+    const editions = compatibles.filter((x) => { const m = motVersion(x.titre, album); return m === null || m === 'deluxe' || m === 'expanded' || m === 'bonus' })
+    c = choisirCandidat(artiste, album, editions, false)
+  }
   return (c.confiance === 'sur' || c.confiance === 'choix') && c.candidat ? { id: c.candidat.id, titre: c.candidat.titre } : null
 }
 
