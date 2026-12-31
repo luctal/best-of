@@ -133,3 +133,13 @@ export const requetesDeezer = (artiste: string, album: string): string[] => [
   `artist:"${artiste.replace(/"/g, ' ')}" album:"${album.replace(/"/g, ' ')}"`,
   `${artiste} ${album}`,
 ]
+
+// BO9 : lien « écouter sur Deezer » de la carte. Album identifié : sa page ; sinon la recherche « artiste album » (artiste seul sans titre).
+export interface LienDeezer { href: string; libelle: string; identifie: boolean }
+export function lienDeezer(artiste: string, album: string | null | undefined, idAlbum: number | null | undefined): LienDeezer {
+  if (typeof idAlbum === 'number' && Number.isInteger(idAlbum) && idAlbum > 0) {
+    return { href: `https://www.deezer.com/album/${idAlbum}`, libelle: 'Écouter sur Deezer', identifie: true }
+  }
+  const texte = [artiste, album ?? ''].map((s) => s.trim()).filter(Boolean).join(' ')
+  return { href: `https://www.deezer.com/search/${encodeURIComponent(texte)}`, libelle: 'Chercher sur Deezer', identifie: false }
+}

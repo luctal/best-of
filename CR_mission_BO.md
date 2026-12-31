@@ -592,3 +592,56 @@ PROCHAIN POINT : après relecture, GO pour le SQL (vérifier signature et format
 FENÊTRE : garder
 
 Ne pas pousser avant la relecture du chat
+
+
+# Mission BO9 — logo Deezer sur la carte du mode Pochettes (niveau B)
+
+Début 2026-12-31 20:05 UTC · LOURD (build, banc, tests sous `jeton_lourd.sh` ; code 75 reçu deux fois, réessayé). HEAD au départ : 1c6baa6 (BO8), aucun commit depuis. Aucune écriture en base, aucun push, aucun geste C.
+
+## Fait
+- `lienDeezer(artiste, album, id)` (pochetteLogic.ts, pur) : id > 0 entier → `https://www.deezer.com/album/ID`, « Écouter sur Deezer » ; sinon `https://www.deezer.com/search/<texte encodé>`, « Chercher sur Deezer » (artiste + album, artiste seul sans titre).
+- pochettes.tsx : l'identifiant est gardé à part de l'image (`identifiants`, 0 = rien de sûr). Lien = `album.deezer_album_id ?? identifiants[album.id]`, calculé à chaque rendu depuis l'album affiché : il suit donc toujours l'album, et une image refusée (onError) ne le fait pas perdre. Aucune nouvelle recherche Deezer. Pendant le chargement, Deezer coupé, rien de sûr : lien de recherche, remplacé dès que l'id est connu.
+- Vrai `<a>` `target="_blank" rel="noopener noreferrer"`, pas de lien deezer://. Placé à droite, à la hauteur du numéro (position absolue dans la ligne du numéro : aucune hauteur ajoutée, numéro centré), zone 45×44 px, `aria-label` + `title` = libellé.
+- Balayage parti du logo : le geste de la carte continue (pas d'arrêt du pointerdown) et la capture du pointeur annule le clic ; en plus, un clic dans les 200 ms après un balayage est annulé (`preventDefault`). Le clic sur le logo ne remonte pas à la carte (`stopPropagation`) : pas de fenêtre de modification en admin.
+
+## Logo : fichier officiel NON obtenu — bouton texte « Deezer »
+Pages consultées : developers.deezer.com/guidelines/logo (renvoie vers deezerbrand.com), deezerbrand.com (page sans fichier téléchargeable sans JavaScript), brand.deezer.com (injoignable). Je n'ai trouvé aucune adresse directe d'un fichier de logo officiel, et je n'ai pas redessiné le logo ni pris le favicon à sa place. Conformément à l'ordre : bouton texte « Deezer » (petit, souligné, couleur de la carte, lisible sur la carte rouge). À décider : Luc dépose le fichier officiel dans public/ et je le branche (une ligne), sans autre changement.
+Remarque : les règles de Deezer demandent un logo clairement visible pour les applis qui utilisent son API ; à garder en tête pour la suite.
+
+## Résultats (mesuré / attendu / verdict)
+| Contrôle | Attendu | Mesuré | Verdict |
+|---|---|---|---|
+| tests lienDeezer (id base/trouvé, 0, sans titre, &, /, accents, guillemets, ?, #) | verts | 4 tests, tous passés | OK |
+| mutations (scripts/mutations_bo9.sh) | 6/6 mordues | 6/6 (id 0, encodage, mot vide, adresse, libellé, non entier) | OK |
+| suite complète | verte | 17 fichiers, 250 tests passés ; tsc propre | OK |
+| build | sans avertissement | aucun | OK |
+| contrôle secrets | vide | « rien trouvé (100 fichiers) » | OK |
+| banc 360, 390 et 1100 px (scripts/bo9/banc.mjs ; gestes tactiles CDP ; ouverture interceptée) | tous les contrôles ci-dessous | 56 OK, 0 KO | OK |
+| 2026 avec id de la base | /album/1111 | idem, ouvert idem | OK |
+| 2024 trouvé par recherche | /album/3333 | idem | OK |
+| sans pochette (rien de sûr) | recherche « artiste album », « Chercher sur Deezer » | idem | OK |
+| 2006 sans titre | recherche artiste seul, « & / ü » encodés | idem | OK |
+| balayage parti du logo | album suivant, rien ouvert, pas de fenêtre | OK aux 3 largeurs tactiles et 360/390 | OK |
+| toucher le logo en admin | ouvre Deezer, pas de fenêtre, même album ; toucher la carte ouvre toujours la fenêtre | OK | OK |
+| dix balayages puis toucher | ouverture = lien de l'album affiché | OK | OK |
+| image refusée (onError) | lien /album/ID gardé (base et trouvé) | OK | OK |
+| Deezer coupé | lien de recherche | OK | OK |
+| emplacement | à droite, même hauteur que le numéro, numéro centré, écart au texte > 0, zone ≥ 44 px | 360 : écart 41 px ; 390 : 56 px ; 1100 : 65 px ; 45×44 px | OK |
+| 390 × 800 | carte sans défiler | hauteur de page 800 / 800 (juste, sans dépassement) | OK |
+| défilement horizontal, mots coupés | aucun | aucun | OK |
+Captures : ~/bench_bo9/ (bo9_360_carte_id.png, bo9_390_2006.png, bo9_*_admin.png). À 360 px le logo tient sur le côté, pas d'autre place à proposer.
+
+## Non prouvé
+- L'ouverture dans l'appli Deezer sur le vrai téléphone (le banc intercepte l'ouverture du lien) : Luc l'essaie après le push.
+- Le banc simule Deezer (recherche, image) et les listes d'albums 2026/2024/2006 ; les vrais identifiants et réponses de Deezer ne sont pas rejoués.
+
+Copies retirées / gardées : aucune copie ~/wt créée ; ~/best-of gardé (commit local BO9, non poussé) ; ~/bench_bo9 hors dépôt.
+
+## ÉTAT BO9 — 2026-12-31 21:05 Paris
+STATUT : code BO9 terminé et commité en local ; logo officiel non obtenu (bouton texte « Deezer »)
+ATTEND : relecture du chat ; fichier officiel du logo si Luc le veut
+GESTE DE LUC : relire ce CR ; déposer le fichier de logo officiel dans public/ (facultatif) ; ne pas pousser avant
+PROCHAIN POINT : après relecture, push par Luc, puis essai sur le vrai téléphone (ouverture dans l'appli Deezer)
+FENÊTRE : garder
+
+Ne pas pousser avant la relecture du chat

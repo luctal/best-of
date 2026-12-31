@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { carteAlbum, ligneRouge, texteNumero, texteRangSur } from './anneeLogic'
 import { chercherPochette, idMemorise } from './pochettesDeezer'
-import { decalage, decision, estToucher, indicePourId, indicesACharger, nouvelIndice, toucheNavigation, urlPochetteDeezer, type Decision } from './pochetteLogic'
+import { decalage, decision, estToucher, indicePourId, indicesACharger, lienDeezer, nouvelIndice, toucheNavigation, urlPochetteDeezer, type Decision } from './pochetteLogic'
 import type { AlbumClasse } from './types'
 
 interface Props {
@@ -51,6 +51,7 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
   const [dx, setDx] = useState(0)
   const [phase, setPhase] = useState<'repos' | 'glisse' | 'sortie' | 'entree'>('repos')
   const [pochettes, setPochettes] = useState<Record<number, Pochette>>({})
+  const [identifiants, setIdentifiants] = useState<Record<number, number>>({}) // album -> id Deezer trouvé (0 = rien de sûr), gardé même si l'image échoue
   const enCours = useRef(new Set<number>()) // recherches lancées
   const pannes = useRef(new Map<number, number>()) // album -> heure de la panne
   const fenetre = useRef(new Set<number>()) // albums à charger maintenant
@@ -77,15 +78,18 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
   useEffect(() => {
     const voulus = indicesACharger(i, n).map((k) => ordre[k])
     fenetre.current = new Set(voulus.map((a) => a.id))
-    const fixer = (id: number, p: Pochette) => setPochettes((m) => (m[id] === p ? m : { ...m, [id]: p }))
+    const fixer = (id: number, p: Pochette, idDeezer?: number) => {
+      setPochettes((m) => (m[id] === p ? m : { ...m, [id]: p }))
+      if (idDeezer !== undefined) setIdentifiants((m) => (m[id] === idDeezer ? m : { ...m, [id]: idDeezer }))
+    }
     for (const a of voulus) {
       if (pochettes[a.id] !== undefined || enCours.current.has(a.id)) continue
-      if (a.deezer_album_id !== null) { fixer(a.id, urlPochetteDeezer(a.deezer_album_id)); continue }
+      if (a.deezer_album_id !== null) { fixer(a.id, urlPochetteDeezer(a.deezer_album_id), a.deezer_album_id); continue }
       if (!a.album) { fixer(a.id, NEUTRE); continue } // sans titre : rien à chercher
       const panne = pannes.current.get(a.id)
       if (panne !== undefined && Date.now() - panne < REPRISE_APRES_PANNE_MS) { fixer(a.id, NEUTRE); continue }
       const connu = idMemorise(a.artiste, a.album)
-      if (connu !== undefined) { fixer(a.id, connu === 0 ? NEUTRE : urlPochetteDeezer(connu)); continue }
+      if (connu !== undefined) { fixer(a.id, connu === 0 ? NEUTRE : urlPochetteDeezer(connu), connu); continue }
       enCours.current.add(a.id)
       enfiler({
         id: a.id,
@@ -93,7 +97,7 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
         lancer: async () => {
           try {
             const id = await chercherPochette(a.artiste, a.album!)
-            fixer(a.id, id === null ? NEUTRE : urlPochetteDeezer(id))
+            fixer(a.id, id === null ? NEUTRE : urlPochetteDeezer(id), id === null ? 0 : id)
           } catch {
             pannes.current.set(a.id, Date.now()) // Deezer en panne : image neutre, la navigation continue
             fixer(a.id, NEUTRE)
@@ -185,6 +189,10 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
     if (g.bouge) dernierBalayage.current = performance.now()
     geste.current = null
   }
+  function surClicDeezer(e: React.MouseEvent) {
+    e.stopPropagation() // n'ouvre jamais la modification
+    if (performance.now() - dernierBalayage.current < 200) e.preventDefault() // un balayage parti du logo n'ouvre pas Deezer
+  }
   function annule() {
     geste.current = null
     setPhase('repos')
@@ -200,6 +208,7 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
   if (!album || !c) return <p data-testid="aucun-album">Aucun album</p>
 
   const rouge = ligneRouge(album)
+  const lien = lienDeezer(album.artiste, album.album, album.deezer_album_id ?? identifiants[album.id])
   const p = pochettes[album.id]
   const anime = phase !== 'glisse' && !sansAnimation()
   const style: React.CSSProperties = {
@@ -243,9 +252,25 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
             <PochetteNeutre artiste={album.artiste} album={album.album} chargement={p === undefined} />
           )}
         </div>
-        <p className="mt-2 text-center font-titre text-2xl font-extrabold tabular-nums" data-testid="rang-pochette" aria-live="polite">
-          {total > 0 && album.rang !== null ? texteRangSur(album.rang, total) : texteNumero(album.rang)}
-        </p>
+        <div className="relative mt-2">
+          <p className="text-center font-titre text-2xl font-extrabold tabular-nums" data-testid="rang-pochette" aria-live="polite">
+            {total > 0 && album.rang !== null ? texteRangSur(album.rang, total) : texteNumero(album.rang)}
+          </p>
+          <a
+            href={lien.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={lien.libelle}
+            title={lien.libelle}
+            data-testid="lien-deezer"
+            data-identifie={lien.identifie ? 'oui' : 'non'}
+            draggable={false}
+            onClick={surClicDeezer}
+            className="absolute right-0 top-1/2 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-lg px-1 text-xs font-bold underline"
+          >
+            Deezer
+          </a>
+        </div>
         <p className="mt-1 break-words text-center text-lg font-semibold leading-tight" data-nom data-testid="artiste-pochette">
           {album.artiste}
           {album.a_verifier && <span className="ml-1 text-xs font-normal text-ambre" data-testid="a-verifier">à vérifier</span>}
