@@ -853,7 +853,7 @@ Script : `scripts/bo12/lecture_reelle.ts`.
 | vitest | 304 tests, 18 fichiers (30 nouveaux : lien, recherches, ordre 2006-2010, contenu envoyé, doublon, surcharges) | tout vert | OK |
 | Banc BO12 `taille` | 12 lignes | tout vert | OK |
 | Banc BO12 `choix`, 360 / 390 / 1100 | 82 / 82 / 79 contrôles, 0 KO (pochette absente puis choisie, remplacée, 2006 sans titre, nom gardé case décochée, doublon client et serveur, retrait, code refusé, Deezer coupé, connexion coupée, fonction absente, hors admin, balayage depuis le bouton, depuis Modifier, All time, aller-retour avec rechargement, liens long/partage/piste/court/texte, presse-papiers refusé, 20 + suite, fiches ≤ 4, VA + repli, clavier simulé) | 0 KO | OK |
-| Anciens bancs | bo13 127, bo6 (toutes parties) 208, bo9 55, bo10 36, bo11 89 : 0 KO | 0 KO | OK |
+| Anciens bancs | bo13 148 (par parties), bo6 (toutes parties) 208, bo9 55, bo10 36, bo11 89 : 0 KO | 0 KO | OK |
 | Contrôle des secrets | rien trouvé (127 fichiers) | vide | OK |
 | Build | sans avertissement | sans avertissement | OK |
 
