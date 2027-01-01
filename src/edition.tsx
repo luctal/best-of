@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { anneesARecalculer, doublonDansAnnee, messageDoublon, saisieDepuis, valider, type Saisie } from './adminLogic'
 import type { Api } from './adminApi'
 import { referenceDeLAnnee } from './calculLogic'
+import { ChoixPochette } from './choixPochette'
 import { traduireErreur } from './erreursLogic'
 import type { Album, AlbumLeger } from './types'
 
@@ -15,9 +16,11 @@ interface PropsEdition {
   legers: AlbumLeger[]
   api: Api
   surFin: (change: boolean) => void
+  choixInitial?: boolean // BO12 : la fenêtre « Choisir la pochette » était ouverte avant un rechargement
 }
 
-export function Edition({ ligne, meilleurs, legers, api, surFin }: PropsEdition) {
+export function Edition({ ligne, meilleurs, legers, api, surFin, choixInitial = false }: PropsEdition) {
+  const [choixOuvert, setChoixOuvert] = useState(choixInitial)
   const [s, setS] = useState<Saisie>(() => saisieDepuis(ligne))
   const [message, setMessage] = useState<string | null>(null)
   const [occupe, setOccupe] = useState(false)
@@ -84,10 +87,24 @@ export function Edition({ ligne, meilleurs, legers, api, surFin }: PropsEdition)
           <div className="flex flex-wrap gap-3">
             <button type="button" className={`${bouton} bg-vert-sombre text-fond`} onClick={enregistrer} disabled={occupe}>Enregistrer</button>
             <button type="button" className={`${bouton} bg-mist`} onClick={() => surFin(false)} disabled={occupe}>Annuler</button>
+            <button type="button" className={`${bouton} bg-mist`} onClick={() => setChoixOuvert(true)} disabled={occupe} data-testid="choisir-pochette-edition">Choisir la pochette</button>
             <button type="button" className={`${bouton} ml-auto bg-rose text-bordeaux`} onClick={() => setConfirmer(true)} disabled={occupe}>Supprimer</button>
           </div>
         )}
       </div>
+      {choixOuvert && (
+        <ChoixPochette
+          ligne={ligne}
+          annee={ligne.annee}
+          legers={legers}
+          api={api}
+          origine="edition"
+          surFin={(r) => {
+            setChoixOuvert(false)
+            if (r) surFin(true) // le choix est écrit : la fenêtre se ferme et la page relit ses données
+          }}
+        />
+      )}
     </div>
   )
 }

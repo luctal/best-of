@@ -5,8 +5,11 @@ import { DELAI_RECHERCHE_MS, detailCarteRecherche, DUREE_SURLIGNAGE_MS, recherch
 import { chargerAnnee, chargerIndexRecherche } from './donnees'
 import { estRouge, formaterNombre, referenceProvisoire } from './calculLogic'
 import { traduireErreur } from './erreursLogic'
+import { ChoixPochette } from './choixPochette'
+import { CLE_CHOIX_EN_COURS, lireChoixEnCours, type OrigineChoix } from './choixPochetteLogic'
 import { Edition } from './edition'
 import { Pochettes } from './pochettes'
+import { useSurcharges } from './surcharges'
 import { CLE_MODE, lireMode, type Mode } from './pochetteLogic'
 import type { Album, AlbumLeger, EntreeRecherche } from './types'
 import { useEtroit } from './useEtroit'
@@ -38,6 +41,9 @@ export function Annee({ annee, meilleurs, legers, api, surChange, surOuvrirAnnee
   const [erreur, setErreur] = useState<string | null>(null)
   const [tri, setTri] = useState<Tri>(() => triParDefaut(annee))
   const [edition, setEdition] = useState<Album | null>(null)
+  const [choix, setChoix] = useState<{ id: number; origine: OrigineChoix } | null>(null) // BO12 : « Choisir la pochette » depuis la carte
+  const [choixEdition, setChoixEdition] = useState(false)
+  const reprise = useRef(false)
   const etroit = useEtroit()
   const [mode, setMode] = useState<Mode>(modeRetenu)
   const [rechercheOuverte, setRechercheOuverte] = useState(false) // BO12 : champ replié derrière un bouton en mode Pochettes sur téléphone
@@ -118,7 +124,20 @@ export function Annee({ annee, meilleurs, legers, api, surChange, surOuvrirAnnee
   const classes = useMemo(() => (albums ? classer(albums) : []), [albums])
   const lignes = useMemo(() => trier(classes, tri), [classes, tri])
   const ordre = useMemo(() => ordreClassement(classes), [classes])
-  const cartes = useMemo(() => itemsAnnee(ordre, nombreClasses(classes)), [ordre, classes])
+  const cartesBase = useMemo(() => itemsAnnee(ordre, nombreClasses(classes)), [ordre, classes])
+  const { cartes, poser } = useSurcharges(cartesBase)
+  const ligneChoix = choix ? legers.find((x) => x.id === choix.id) ?? cartes.find((x) => x.id === choix.id) ?? null : null
+
+  // Page rechargée pendant un aller-retour dans l'appli Deezer : la fenêtre se rouvre sur le même album (quelle que soit l'année affichée).
+  useEffect(() => {
+    if (!api || !albums || legers.length === 0 || reprise.current) return
+    reprise.current = true
+    let c = null
+    try { c = lireChoixEnCours(window.localStorage.getItem(CLE_CHOIX_EN_COURS)) } catch { /* stockage indisponible */ }
+    if (!c || !legers.some((x) => x.id === c.id)) return
+    const a = albums.find((x) => x.id === c.id)
+    if (c.origine === 'edition' && a) { setEdition(a); setChoixEdition(true) } else { if (a) setAVoir(a.id); setChoix({ id: c.id, origine: 'carte' }) }
+  }, [api, albums, legers])
   const provisoire = referenceProvisoire(meilleurs, annee)
   const surVu = useCallback(() => setAVoir(null), [])
 
@@ -204,7 +223,7 @@ export function Annee({ annee, meilleurs, legers, api, surChange, surOuvrirAnnee
         </p>
       )}
       {mode === 'pochettes' ? (
-        <Pochettes key={annee} ordre={cartes} admin={api !== null} clavier={edition === null} aVoir={aVoir} surVu={surVu} surEdition={(id) => setEdition(albums.find((x) => x.id === id) ?? null)} />
+        <Pochettes key={annee} ordre={cartes} admin={api !== null} clavier={edition === null} aVoir={aVoir} surVu={surVu} surEdition={(id) => setEdition(albums.find((x) => x.id === id) ?? null)} surChoix={(id) => setChoix({ id, origine: 'carte' })} />
       ) : (<>
       <p className="mb-2 text-sm" data-testid="nombre-albums">{albums.length} albums</p>
       {etroit ? (
@@ -296,14 +315,34 @@ export function Annee({ annee, meilleurs, legers, api, surChange, surOuvrirAnnee
         </table>
       )}
       </>)}
+      {api && choix && ligneChoix && (
+        <ChoixPochette
+          ligne={ligneChoix}
+          annee={legers.find((x) => x.id === choix.id)?.annee ?? annee}
+          legers={legers}
+          api={api}
+          origine="carte"
+          surFin={(res) => {
+            const id = choix.id
+            setChoix(null)
+            if (res) {
+              poser(id, res)
+              charger()
+              surChange()
+            }
+          }}
+        />
+      )}
       {api && edition && (
         <Edition
+          choixInitial={choixEdition}
           ligne={edition}
           meilleurs={meilleurs}
           legers={legers}
           api={api}
           surFin={(change) => {
             setEdition(null)
+            setChoixEdition(false)
             if (change) {
               charger()
               surChange()

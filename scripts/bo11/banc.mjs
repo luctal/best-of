@@ -39,7 +39,7 @@ const UA = {
   android: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36',
   ordinateur: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
 }
-const TAILLES = [{ largeur: 360, ua: UA.android, nom: 'android' }, { largeur: 390, ua: UA.iphone, nom: 'iphone' }, { largeur: 1100, ua: UA.ordinateur, nom: 'ordinateur' }]
+const TAILLES = [{ largeur: 360, ua: UA.android, nom: 'android' }, { largeur: 390, ua: UA.iphone, nom: 'iphone' }, { largeur: 1100, ua: UA.ordinateur, nom: 'ordinateur' }].filter((t) => !process.env.LARGEUR || String(t.largeur) === process.env.LARGEUR)
 
 const b = await chromium.launch({ executablePath: process.env.CHROME_BIN })
 async function session(t, { deezer = 'simule' } = {}) {

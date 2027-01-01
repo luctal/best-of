@@ -1,6 +1,7 @@
 // Appels aux fonctions Supabase du mode admin. Le code est vérifié par la base, jamais écrit dans la page.
 import type { AjoutAlbum } from './ecouteLogic'
 import type { Modification } from './adminLogic'
+import { argumentsChoix, type NomsDeezer } from './choixPochetteLogic'
 import { supabase } from './supabase'
 
 // Les appels protégés, derrière une interface : les bancs y mettent un bouchon (aucune écriture en base).
@@ -9,6 +10,7 @@ export interface Api {
   modifierAlbum(id: number, m: Modification): Promise<void>
   supprimerAlbum(id: number): Promise<void>
   recalculerAnnee(annee: number): Promise<number | null> // meilleur score RÉEL de l'année ; null : plus aucun album
+  choisirAlbumDeezer(id: number, deezerAlbumId: number | null, noms: NomsDeezer | null): Promise<void> // BO12 : null = retirer le choix ; noms null = noms inchangés
 }
 
 async function appeler<T>(nom: string, args: Record<string, unknown>): Promise<T> {
@@ -51,6 +53,9 @@ export function apiReelle(code: string): Api {
     },
     supprimerAlbum: async (id) => {
       await appeler<unknown>('supprimer_album', { p_code: code, p_id: id })
+    },
+    choisirAlbumDeezer: async (id, deezerAlbumId, noms) => {
+      await appeler<unknown>('choisir_album_deezer', argumentsChoix(code, id, deezerAlbumId, noms))
     },
     recalculerAnnee: async (annee) => {
       const v = await appeler<number | string | null>('recalculer_annee', { p_code: code, p_annee: annee })

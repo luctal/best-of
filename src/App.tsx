@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { apiReelle, oublierCode } from './adminApi'
+import { apiReelle, codeRetenu, oublierCode } from './adminApi'
+import { CLE_CHOIX_EN_COURS, lireChoixEnCours } from './choixPochetteLogic'
 import { estAdresseAllTime, HASH_ALL_TIME } from './allTimeLogic'
 import { anneesDisponibles } from './anneeLogic'
 import { AllTime } from './alltime'
@@ -16,12 +17,21 @@ type Vue = 'annee' | 'ecoute' | 'porte' | 'all-time'
 
 const bouton = 'min-h-11 rounded-xl px-4 font-titre font-semibold disabled:opacity-50'
 
+// BO12 : un choix de pochette était ouvert (aller-retour dans l'appli Deezer, page rechargée) et le code est retenu : on repasse par la porte, qui le revérifie seule, pour rouvrir la fenêtre.
+function choixEnCours(): boolean {
+  try {
+    return codeRetenu() !== null && lireChoixEnCours(window.localStorage.getItem(CLE_CHOIX_EN_COURS)) !== null
+  } catch {
+    return false
+  }
+}
+
 export function App() {
   const [legers, setLegers] = useState<AlbumLeger[] | null>(null)
   const [meilleurs, setMeilleurs] = useState<Record<number, number>>({})
   const [erreur, setErreur] = useState<string | null>(null)
   const [annee, setAnnee] = useState<number | null>(null)
-  const [vue, setVue] = useState<Vue>(() => (estAdresseAllTime(window.location.hash) ? 'all-time' : 'annee'))
+  const [vue, setVue] = useState<Vue>(() => (choixEnCours() ? 'porte' : estAdresseAllTime(window.location.hash) ? 'all-time' : 'annee'))
   const [allTime, setAllTime] = useState<LigneAllTime[]>([])
   const [code, setCode] = useState<string | null>(null)
   const [export_, setExport] = useState<'repos' | 'encours'>('repos')

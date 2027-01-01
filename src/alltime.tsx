@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { anneesPresentes, detailCarteAllTime, EXPLICATION, filtrer, filtreReplieActif, FILTRES_VIDES, formaterCentile, formaterEntier, formaterNote, itemsAllTime, marques, nomAlbum, PAS_TRANCHE, repartition, resteAAfficher, texteTotal, trancheSuivante, type Filtres, type Top } from './allTimeLogic'
 import { trierParRang } from './allTimeLogic'
 import type { Api } from './adminApi'
 import { chargerAlbum, chargerAllTime } from './donnees'
+import { ChoixPochette } from './choixPochette'
+import { CLE_CHOIX_EN_COURS, lireChoixEnCours, type OrigineChoix } from './choixPochetteLogic'
 import { Edition } from './edition'
 import { traduireErreur } from './erreursLogic'
 import { Pochettes } from './pochettes'
+import { useSurcharges } from './surcharges'
 import { CLE_MODE_ALL_TIME, lireMode, type Mode } from './pochetteLogic'
 import type { Album, AlbumLeger, LigneAllTime } from './types'
 import { useEtroit } from './useEtroit'
@@ -78,7 +81,24 @@ export function AllTime({ surChargement, legers = null, api = null, meilleurs = 
   const annees = useMemo(() => (lignes ? anneesPresentes(lignes) : []), [lignes])
   const parAnnee = useMemo(() => repartition(filtrees), [filtrees])
   const idsDeezer = useMemo(() => new Map((legers ?? []).map((x) => [x.id, x.deezer_album_id] as const)), [legers])
-  const cartes = useMemo(() => (mode === 'pochettes' ? itemsAllTime(filtrees, idsDeezer) : []), [mode, filtrees, idsDeezer])
+  const cartesBase = useMemo(() => (mode === 'pochettes' ? itemsAllTime(filtrees, idsDeezer) : []), [mode, filtrees, idsDeezer])
+  const { cartes, poser } = useSurcharges(cartesBase)
+  const [choix, setChoix] = useState<{ id: number; origine: OrigineChoix } | null>(null) // BO12 : « Choisir la pochette » depuis la carte
+  const [choixEdition, setChoixEdition] = useState(false)
+  const reprise = useRef(false)
+  const leger = choix ? (legers ?? []).find((x) => x.id === choix.id) ?? null : null
+  const ligneChoix = leger ?? (choix ? cartes.find((x) => x.id === choix.id) ?? null : null)
+
+  // Page rechargée pendant un aller-retour dans l'appli Deezer : la fenêtre se rouvre sur le même album.
+  useEffect(() => {
+    if (!api || !legers || legers.length === 0 || reprise.current) return
+    reprise.current = true
+    let c = null
+    try { c = lireChoixEnCours(window.localStorage.getItem(CLE_CHOIX_EN_COURS)) } catch { /* stockage indisponible */ }
+    if (!c || !legers.some((x) => x.id === c.id)) return
+    if (c.origine === 'edition') { setChoixEdition(true); void ouvrirEdition(c.id) } else setChoix(c)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, legers])
 
   // Modification : la ligne complète (cœurs, morceaux, mois…) n'est pas dans la vue : lue par son id à l'ouverture.
   async function ouvrirEdition(id: number) {
@@ -169,7 +189,7 @@ export function AllTime({ surChargement, legers = null, api = null, meilleurs = 
       {erreurEdition && <p className="mb-3 rounded-lg bg-bordeaux/10 p-3 text-bordeaux" role="alert">{erreurEdition}</p>}
       {filtrees.length === 0 && <p className="rounded-lg bg-mist/50 p-3">Aucun album pour ce filtre.</p>}
 
-      {filtrees.length > 0 && mode === 'pochettes' && <Pochettes key={JSON.stringify(filtres)} ordre={cartes} admin={api !== null} clavier={edition === null} surEdition={ouvrirEdition} />}
+      {filtrees.length > 0 && mode === 'pochettes' && <Pochettes key={JSON.stringify(filtres)} ordre={cartes} admin={api !== null} clavier={edition === null} surEdition={ouvrirEdition} surChoix={(id) => setChoix({ id, origine: 'carte' })} />}
 
       {filtrees.length > 0 && mode === 'liste' && etroit && (
         <ul className="space-y-2" data-testid="cartes-all-time">
@@ -227,7 +247,25 @@ export function AllTime({ surChargement, legers = null, api = null, meilleurs = 
           </ul>
         </div>
       )}
-      {api && edition && <Edition ligne={edition} meilleurs={meilleurs} legers={legers ?? []} api={api} surFin={finEdition} />}
+      {api && choix && ligneChoix && (
+        <ChoixPochette
+          ligne={ligneChoix}
+          annee={leger?.annee ?? null}
+          legers={legers ?? []}
+          api={api}
+          origine="carte"
+          surFin={async (res) => {
+            const id = choix.id
+            setChoix(null)
+            if (res) {
+              poser(id, res)
+              try { await surChange?.() } catch { /* l'erreur est affichée par la page parente */ }
+              setVersion((v) => v + 1)
+            }
+          }}
+        />
+      )}
+      {api && edition && <Edition choixInitial={choixEdition} ligne={edition} meilleurs={meilleurs} legers={legers ?? []} api={api} surFin={(c) => { setChoixEdition(false); void finEdition(c) }} />}
     </section>
   )
 }

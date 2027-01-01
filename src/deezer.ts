@@ -146,3 +146,84 @@ export async function chercherAlbumsDeezer(requete: string): Promise<Candidat[]>
     releaseDate: '',
   }))
 }
+
+// ---- BO12 partie 2 : choisir la pochette à la main. Lecture seule. ----
+export interface AlbumDeezer {
+  id: number
+  titre: string
+  artiste: string
+  nbTracks: number | null
+  recordType: string
+  annee: number | null // connue seulement par la fiche de l'album
+}
+
+// Une page de résultats (20 au plus) ; `index` = nombre de résultats déjà lus. Une panne lève une erreur.
+export async function chercherAlbumsChoix(requete: string, index: number, taille = 20): Promise<{ albums: AlbumDeezer[]; total: number; lus: number }> {
+  const r = await appeler<Reponse<Record<string, unknown>>>(`https://api.deezer.com/search/album?q=${encodeURIComponent(requete)}&limit=${taille}&index=${index}`, 8000)
+  if (r.error || !Array.isArray(r.data)) throw new Error(r.error?.message ?? 'Deezer a refusé la lecture.')
+  const albums = r.data.map((a) => ({
+    id: Number(a.id),
+    titre: String(a.title ?? ''),
+    artiste: String((a.artist as { name?: string } | undefined)?.name ?? ''),
+    nbTracks: typeof a.nb_tracks === 'number' ? a.nb_tracks : null,
+    recordType: String(a.record_type ?? ''),
+    annee: null,
+  }))
+  return { albums, total: typeof r.total === 'number' ? r.total : index + albums.length, lus: r.data.length }
+}
+
+// Fiche d'un album : année, nombre de morceaux, type. null = Deezer ne connaît pas cet album ; une panne lève une erreur.
+export async function lireAlbumChoix(id: number): Promise<AlbumDeezer | null> {
+  const r = await appeler<Record<string, unknown>>(`https://api.deezer.com/album/${id}`, 8000)
+  if (r.error || typeof r.id !== 'number') {
+    if (r.error && (r.error as { code?: number }).code !== 800 && (r.error as { type?: string }).type !== 'DataException') throw new Error(String((r.error as { message?: string }).message ?? 'Deezer a refusé la lecture.'))
+    return null
+  }
+  const date = typeof r.release_date === 'string' ? r.release_date : ''
+  return {
+    id: r.id,
+    titre: String(r.title ?? ''),
+    artiste: String((r.artist as { name?: string } | undefined)?.name ?? ''),
+    nbTracks: typeof r.nb_tracks === 'number' ? r.nb_tracks : null,
+    recordType: String(r.record_type ?? ''),
+    annee: /^(\d{4})/.test(date) ? Number(date.slice(0, 4)) : null,
+  }
+}
+
+// Lien de piste : l'album de cette piste. null = piste inconnue.
+export async function albumDeLaPiste(idPiste: number): Promise<number | null> {
+  const r = await appeler<Record<string, unknown>>(`https://api.deezer.com/track/${idPiste}`, 8000)
+  const id = (r.album as { id?: number } | undefined)?.id
+  return typeof id === 'number' ? id : null
+}
+
+// Quatre lectures de fiches à la fois au plus, pour toute la page (une nouvelle recherche ne s'ajoute pas aux lectures en cours) : une place est passée de main en main.
+const PLACES_FICHES = 4
+let fichesActives = 0
+const fichesEnAttente: (() => void)[] = []
+async function avecPlace<T>(f: () => Promise<T>): Promise<T> {
+  if (fichesActives >= PLACES_FICHES) await new Promise<void>((ok) => fichesEnAttente.push(ok))
+  else fichesActives++
+  try {
+    return await f()
+  } finally {
+    const suivant = fichesEnAttente.shift()
+    if (suivant) suivant()
+    else fichesActives--
+  }
+}
+
+// Fiches lues sans bloquer l'affichage : chacune est rendue dès qu'elle arrive ; une fiche devenue inutile (nouvelle recherche) n'est pas lue ; une fiche illisible est ignorée.
+export async function lireFichesChoix(ids: readonly number[], surFiche: (f: AlbumDeezer) => void, annule: () => boolean): Promise<void> {
+  await enParallele(ids, PLACES_FICHES, (id) =>
+    avecPlace(async () => {
+      if (annule()) return
+      try {
+        const f = await lireAlbumChoix(id)
+        if (f && !annule()) surFiche(f)
+      } catch {
+        /* fiche illisible : la ligne reste sans année */
+      }
+    }),
+  )
+}

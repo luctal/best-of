@@ -10,6 +10,7 @@ interface Props {
   aVoir?: number | null // album à afficher (résultat de recherche touché)
   surVu?: () => void
   surEdition?: (id: number) => void
+  surChoix?: (id: number) => void // BO12 : « Choisir la pochette » (admin seulement)
 }
 
 const APPAREIL = detecterAppareil(typeof navigator === 'undefined' ? {} : navigator)
@@ -44,7 +45,7 @@ function useFile() {
   )
 }
 
-export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, surVu, surEdition }: Props) {
+export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, surVu, surEdition, surChoix }: Props) {
   const dernierI = useRef(0) // dernière position connue : gardée quand l'album affiché disparaît (suppression, sortie du filtre)
   const [idSuivi, setIdSuivi] = useState<number | null>(null) // la carte reste sur cet album si l'ordre change (correction)
   const [dx, setDx] = useState(0)
@@ -217,6 +218,7 @@ export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, 
   const cle = cleAlbum(album)
   const lien = lienDeezer(album.artiste, album.album, album.deezer_album_id ?? identifiants[cle], APPAREIL)
   const p = pochettes[cle]
+  const manquante = p === NEUTRE // pochette absente (image neutre) : le bouton se voit
   const anime = phase !== 'glisse' && !sansAnimation()
   const style: React.CSSProperties = {
     transform: `translateX(${dx}px) rotate(${dx / 25}deg)`,
@@ -293,6 +295,17 @@ export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, 
         {admin && surEdition && <button type="button" className="min-h-11 min-w-11 rounded-xl bg-rose px-4 font-titre font-semibold text-bordeaux" data-testid="modifier" onClick={() => surEdition(album.id)}>Modifier</button>}
         <button type="button" className="min-h-11 min-w-11 flex-1 rounded-xl bg-vert-sombre px-4 font-titre font-semibold text-fond disabled:opacity-40" data-testid="suivant" disabled={i >= n - 1 || phase === 'sortie'} onClick={() => aller('suivant')}>Suivant</button>
       </div>
+      {admin && surChoix && (
+        <button
+          type="button"
+          data-testid="choisir-pochette"
+          data-manquante={manquante ? 'oui' : 'non'}
+          className={`min-h-11 w-full max-w-md rounded-xl px-4 font-titre font-semibold ${manquante ? 'bg-ambre text-vert-sombre' : 'bg-mist/60 text-sm'}`}
+          onClick={() => surChoix(album.id)}
+        >
+          Choisir la pochette
+        </button>
+      )}
     </div>
   )
 }

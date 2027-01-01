@@ -102,7 +102,7 @@ const clic = async (s) => { // touche le logo, rend le lien ouvert dans le nouve
 }
 const ENC = 'https://www.deezer.com/search/'
 
-for (const largeur of [360, 390, 1100]) {
+for (const largeur of [360, 390, 1100].filter((l) => !process.env.LARGEUR || String(l) === process.env.LARGEUR)) {
   const T = `${largeur} px`
   const tactile = largeur < 640
 
