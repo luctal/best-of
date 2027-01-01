@@ -134,12 +134,50 @@ export const requetesDeezer = (artiste: string, album: string): string[] => [
   `${artiste} ${album}`,
 ]
 
-// BO9 : lien « écouter sur Deezer » de la carte. Album identifié : sa page ; sinon la recherche « artiste album » (artiste seul sans titre).
-export interface LienDeezer { href: string; libelle: string; identifie: boolean }
-export function lienDeezer(artiste: string, album: string | null | undefined, idAlbum: number | null | undefined): LienDeezer {
+// BO9/BO10 : lien « écouter sur Deezer » de la carte, selon l'appareil.
+// iPhone, iPad : schéma deezer:// dans la même fenêtre. Android : intent:// avec repli sur la page web. Ordinateur : page web dans un nouvel onglet.
+export type Appareil = 'ios' | 'android' | 'ordinateur'
+export interface LienDeezer { href: string; libelle: string; identifie: boolean; nouvelOnglet: boolean }
+export const PAQUET_DEEZER_ANDROID = 'deezer.android.app'
+
+export interface IndicesAppareil { userAgent?: string; platform?: string; maxTouchPoints?: number }
+// Un iPad récent se présente comme un Mac : il est reconnu à son écran tactile.
+export function detecterAppareil(n: IndicesAppareil): Appareil {
+  const ua = n.userAgent ?? ''
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'ios'
+  if (/Macintosh|MacIntel/i.test(`${ua} ${n.platform ?? ''}`) && (n.maxTouchPoints ?? 0) > 1) return 'ios'
+  if (/Android/i.test(ua)) return 'android'
+  return 'ordinateur'
+}
+
+export function lienDeezer(artiste: string, album: string | null | undefined, idAlbum: number | null | undefined, appareil: Appareil = 'ordinateur'): LienDeezer {
+  let chemin: string
+  let libelle: string
+  let identifie: boolean
   if (typeof idAlbum === 'number' && Number.isInteger(idAlbum) && idAlbum > 0) {
-    return { href: `https://www.deezer.com/album/${idAlbum}`, libelle: 'Écouter sur Deezer', identifie: true }
+    chemin = `album/${idAlbum}`
+    libelle = 'Écouter sur Deezer'
+    identifie = true
+  } else {
+    const texte = [artiste, album ?? ''].map((s) => s.trim()).filter(Boolean).join(' ')
+    chemin = `search/${encodeURIComponent(texte)}`
+    libelle = 'Chercher sur Deezer'
+    identifie = false
   }
-  const texte = [artiste, album ?? ''].map((s) => s.trim()).filter(Boolean).join(' ')
-  return { href: `https://www.deezer.com/search/${encodeURIComponent(texte)}`, libelle: 'Chercher sur Deezer', identifie: false }
+  const web = `https://www.deezer.com/${chemin}`
+  if (appareil === 'ios') return { href: `deezer://www.deezer.com/${chemin}`, libelle, identifie, nouvelOnglet: false }
+  if (appareil === 'android') {
+    return { href: `intent://www.deezer.com/${chemin}#Intent;scheme=deezer;package=${PAQUET_DEEZER_ANDROID};S.browser_fallback_url=${encodeURIComponent(web)};end`, libelle, identifie, nouvelOnglet: false }
+  }
+  return { href: web, libelle, identifie, nouvelOnglet: true }
+}
+
+// BO10 : clé d'une pochette = l'album ET ses données. Si l'artiste, le titre ou l'identifiant change, la clé change : ancienne pochette oubliée, recherche relancée.
+export const cleAlbum = (a: { id: number; artiste: string; album: string | null; deezer_album_id: number | null }): string =>
+  JSON.stringify([a.id, a.artiste, a.album, a.deezer_album_id])
+
+// BO10 : la carte suit l'album affiché quand l'ordre change (après une correction) ; absent, on garde la position.
+export function indiceSuivi(ordre: readonly { id: number }[], idSuivi: number | null, indice: number): number {
+  const k = idSuivi === null ? -1 : indicePourId(ordre, idSuivi)
+  return k >= 0 ? k : Math.min(indice, Math.max(ordre.length - 1, 0))
 }

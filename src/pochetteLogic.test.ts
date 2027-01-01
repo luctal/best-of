@@ -165,3 +165,12 @@ describe('mode retenu', () => {
     expect(lireMode('autre')).toBe('liste')
   })
 })
+
+describe('BO10 : The Sophs / goldstar (réponse réelle de Deezer, 01/01/2027)', () => {
+  const c = (id: number, titre: string, artiste: string, nbTracks: number): Candidat => ({ id, titre, artiste, nbTracks, recordType: 'album', releaseDate: '' })
+  const reponse = [c(922568711, 'GOLDSTAR', 'The Sophs', 10), c(950962641, 'Goldstar Music La Familia Reggaeton Hits', 'Héctor "El Father"', 13), c(680021821, 'Goldstar', 'Imperial Triumphant', 9)]
+  it('« goldstar » trouve l’album 922568711 ; l’ancien titre « gold star » ne trouve que lui aussi, sans prendre un autre artiste', () => {
+    expect(choisirPochette('The Sophs', 'goldstar', reponse)?.id).toBe(922568711)
+    expect(choisirPochette('Imperial Triumphant', 'goldstar', reponse)?.id).toBe(680021821)
+  })
+})

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anneesPresentes, detailCarteAllTime, estAdresseAllTime, filtrer, FILTRES_VIDES, formaterCentile, formaterEntier, marques, nomAlbum, repartition, resteAAfficher, simplifier, texteTotal, trancheSuivante, trierParRang, versLigneAllTime } from './allTimeLogic'
+import { anneesPresentes, calculerRangs, construireIndex, detailCarteAllTime, estAdresseAllTime, filtrer, FILTRES_VIDES, formaterCentile, formaterEntier, marques, nomAlbum, repartition, resteAAfficher, simplifier, texteTotal, trancheSuivante, trierParRang, versLigneAllTime } from './allTimeLogic'
 import type { LigneAllTime } from './types'
 
 let n = 0
@@ -113,5 +113,29 @@ describe('lecture de la vue et lien direct', () => {
     expect(estAdresseAllTime('#all-time')).toBe(true)
     expect(estAdresseAllTime('')).toBe(false)
     expect(estAdresseAllTime('#annee')).toBe(false)
+  })
+})
+
+describe('ex aequo à 0,000001 près (BO10)', () => {
+  const l = (id: number, note: number) => ({ annee: 2026, note, coeurs: 10, rang_historique: null, id })
+  it('18.6458022642483906 et 18.6458022642483882 : même rang', () => {
+    expect(calculerRangs([l(1, 18.6458022642483906), l(2, 18.6458022642483882), l(3, 18.6458022642483882), l(4, 18.6458022642483882)])).toEqual([1, 1, 1, 1])
+  })
+  it('18,64 et 18,65 : rangs différents', () => {
+    expect(calculerRangs([l(1, 18.64), l(2, 18.65)])).toEqual([2, 1])
+  })
+  it('écart juste sous et juste au-dessus du seuil', () => {
+    expect(calculerRangs([l(1, 10.0000009), l(2, 10)])).toEqual([1, 1])
+    expect(calculerRangs([l(1, 10.000002), l(2, 10)])).toEqual([1, 2])
+  })
+  it('un ex aequo pèse comme un seul : le suivant prend le rang 3', () => {
+    expect(calculerRangs([l(1, 18.6458022642483906), l(2, 18.6458022642483882), l(3, 15)])).toEqual([1, 1, 3])
+  })
+  it('la recherche classe avec la même règle', () => {
+    const idx = construireIndex([
+      { id: 1, annee: 2026, artiste: 'A', album: 'x', note: 18.6458022642483906, coeurs: 10, rang_historique: null, a_verifier: false },
+      { id: 2, annee: 2026, artiste: 'A', album: 'y', note: 18.6458022642483882, coeurs: 10, rang_historique: null, a_verifier: false },
+    ])
+    expect(idx.map((e) => e.rang)).toEqual([1, 1])
   })
 })

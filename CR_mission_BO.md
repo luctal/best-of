@@ -644,4 +644,55 @@ GESTE DE LUC : relire ce CR ; déposer le fichier de logo officiel dans public/ 
 PROCHAIN POINT : après relecture, push par Luc, puis essai sur le vrai téléphone (ouverture dans l'appli Deezer)
 FENÊTRE : garder
 
+## Mission BO10 — 2027-01-01
+Niveau B, aucun geste C, aucun dépôt S3, aucun push. Travail dans /home/ubuntu/perso seulement (dépôt perso/best-of cloné : il n'existait pas ; outils du banc perso/outils ; captures perso/bench_bo10).
+Dernier commit connu du chat : 33de5ad (BO9) ; c'est bien le HEAD du clone, aucun commit suivant. Identité git : luctal.
+Hors de perso, avec l'accord de Luc donné dans la session : ~/ops/jeton_lourd.sh (tenu par d'autres séries, attentes de 2 à 9 min) et l'exécution du Chromium installé dans ~/.cache/ms-playwright (rien n'y est écrit).
+Lecture seule sur le réseau : api.deezer.com (recherche « The Sophs »), base Supabase (albums 2026, vue classement_all_time) avec la clé publique du dépôt.
+
+### Ce qui a été fait
+- Bouton Deezer par appareil (pochetteLogic.ts : `detecterAppareil`, `lienDeezer(artiste, album, id, appareil)`, fonction pure) : iPhone et iPad (y compris iPad qui se présente comme un Mac avec écran tactile) `deezer://www.deezer.com/album/ID`, même fenêtre, sans target ; Android `intent://…#Intent;scheme=deezer;package=deezer.android.app;S.browser_fallback_url=<https encodée>;end`, sans target ; ordinateur : https dans un nouvel onglet. Même règle pour la recherche (`/search/TEXTE` encodé). Le paquet `deezer.android.app` est celui que je connais de Deezer ; non vérifié sur un téléphone (voir « Non prouvé »).
+- Pochette et lien liés à l'album ET à ses données : clé `cleAlbum` = (id, artiste, titre, deezer_album_id). Si l'une change : ancienne pochette et ancien lien disparaissent, image neutre + lien de recherche au nouveau nom, recherche relancée. Réponse en retard : elle s'écrit sous l'ancienne clé, jamais affichée sous la nouvelle. Rien de changé : pas de nouvelle recherche.
+- La carte reste sur l'album corrigé (`indiceSuivi` : la carte suit l'id de l'album quand l'ordre change).
+- Ex aequo : `sontExAequo` / `comparerValeurs` dans allTimeLogic.ts (écart < 0,000001), utilisée par le rang (`calculerRangs`, donc aussi la recherche) et par le tri de la liste (`trier`, colonne note) ; `ordreClassement` (donc Pochettes) suit le rang. Une seule règle, partagée.
+- Dehors, non touché : écriture en base, push, règle de choix des pochettes.
+
+### Mesures (mesuré / attendu / verdict)
+| contrôle | attendu | mesuré | verdict |
+|---|---|---|---|
+| tests (npx vitest run, sous jeton) | tous verts | 17 fichiers, 265 tests passés | OK |
+| build (npm run build = tsc + vite build) | sans avertissement | aucun avertissement | OK |
+| contrôle secrets | vide | « rien trouvé (103 fichiers) » | OK |
+| mutations (scripts/mutations_bo10.sh, 13) | toutes mordent | 13 / 13 MORD (https au lieu de deezer://, mauvais paquet, repli non encodé, nouvel onglet sur iPhone, iPad-Mac non reconnu, clé sans titre / sans artiste / sans identifiant, carte qui ne suit plus, seuil 0, seuil 1, rang sans règle, tri sans règle) | OK |
+| notes 18.6458022642483906 et …882 | même rang | rangs [1,1,1,1] | OK |
+| notes 18,64 et 18,65 | rangs différents | [2, 1] | OK |
+| écart juste sous / au-dessus de 1e-6 | ex aequo / pas ex aequo | [1,1] / [1,2] | OK |
+| titre, artiste, identifiant changés ; rien changé | nouvelle recherche / aucune | clés différentes / clé identique | OK |
+| banc navigateur (scripts/bo10/banc.mjs, 390 et 1100 px, Deezer et enregistrement simulés) | tous les contrôles | 36 OK, 0 KO | OK |
+| iPhone 390, iPad (faux Mac tactile) 1100, Android 390, ordinateur 1100 : adresse du bouton et adresse demandée au toucher (album de la base, trouvé, recherche « The Sophs gold star » encodée) | deezer:// / deezer:// / intent:// / https _blank | exactement celles des tests ; target absent sauf ordinateur | OK |
+| balayage parti du bouton (iPhone, Android 390) | album suivant, rien ouvert | album 9102, 0 ouverture | OK |
+| correction « gold star » → « goldstar » depuis la carte (admin, iPhone 390 et ordinateur 1100), sans quitter l'écran | pochette + /album/4071, carte sur le même album (pas n° 1) | image présente, lien 4071 (forme de l'appareil), album 9103 même indice 2, titre goldstar | OK |
+| même essai avec réponse en retard de l'ancien nom (id 7777) | jamais affichée | lien reste /album/4071 | OK |
+| Deezer réel : requête ciblée artist:"The Sophs" album:"goldstar" | — | aucune réponse | info |
+| Deezer réel : « The Sophs goldstar » et « The Sophs gold star » | un album trouvé | 922568711 « GOLDSTAR » de The Sophs (10 pistes) ; le choix de l'appli (`choisirPochette`) le retient (test ajouté) | OK |
+| 2026 base réelle en lecture, code de l'appli : 4071 à 4074 | même numéro | avant correctif 3, 4, 4, 4 ; après : 3, 3, 3, 3 ; ordre 4071, 4072, 4073, 4074 | OK |
+Captures : perso/bench_bo10/ (bo10_iphone_390.png, bo10_android_390.png, bo10_ipad_1100.png, bo10_ordinateur_1100.png, bo10_correction_*.png).
+
+### All time : même écart, à décider par Luc (rien changé en base)
+La vue classement_all_time compare les notes brutes : 4071 (note …906) a le rang all time 12 ; 4072, 4073, 4074 (note …882) ont le rang 24. Les quatre sont donc séparés sur la page All time (centiles 99,61 et 99,11), alors qu'ils sont ex aequo dans l'année. L'appli ne recalcule rien (elle affiche le rang de la vue) : la correction est dans la vue ou dans la note enregistrée (arrondi), donc en base : hors de cette mission. Cause probable : la note de 4071 a été réécrite par le navigateur avec un écart infime. À arbitrer par Luc (arrondir la note à l'enregistrement, ou comparer avec la même tolérance dans la vue).
+
+### Non prouvé
+- L'ouverture réelle dans l'appli Deezer du téléphone (iPhone, Android) : le banc intercepte l'adresse demandée ; Luc l'essaie après le push. Le nom de paquet Android et le comportement de repli d'un intent:// dans une appli installée (mode standalone) ne sont pas rejoués.
+- Le banc simule Deezer et l'enregistrement ; le vrai modifier_album n'est pas rejoué. La base garde son deezer_album_id : si l'identifiant de l'id 4071 y est faux ou rempli, le lien suit la base, pas la recherche.
+- Un iPad qui demande un site « mobile » (UA iPad) est reconnu ; un iPad sans écran tactile déclaré ne l'est pas.
+
+Copies retirées / gardées : aucune copie ~/wt ; perso/best-of (commit local BO10, non poussé), perso/outils (playwright-core, hors dépôt), perso/bench_bo10 (captures) gardés.
+
+## ÉTAT BO10 — 2027-01-01
+STATUT : code BO10 terminé et commité en local ; rien poussé
+ATTEND : relecture du chat
+GESTE DE LUC : relire ce CR ; décider pour la vue All time ; push par Luc après relecture, puis essai sur le vrai téléphone
+PROCHAIN POINT : après relecture, push, puis essai de l'ouverture dans l'appli Deezer (iPhone, Android)
+FENÊTRE : garder
+
 Ne pas pousser avant la relecture du chat

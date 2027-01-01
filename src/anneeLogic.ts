@@ -1,6 +1,6 @@
 // Écran « Année » : colonnes selon le format, tri, ligne rouge. Sans React, sans DOM, sans réseau.
 import { estRouge, formaterMois, formaterNombre } from './calculLogic'
-import { calculerRangs } from './allTimeLogic'
+import { calculerRangs, comparerValeurs } from './allTimeLogic'
 import type { Album, AlbumClasse } from './types'
 
 export type CleColonne = 'rang' | 'artiste' | 'album' | 'adores' | 'pas_mal' | 'coeurs' | 'morceaux' | 'note' | 'mois'
@@ -154,7 +154,7 @@ export function trier(albums: readonly AlbumClasse[], tri: Tri): AlbumClasse[] {
     if (a === null && b === null) return x.id - y.id
     if (a === null) return 1
     if (b === null) return -1
-    const c = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), 'fr', { sensitivity: 'base' })
+    const c = typeof a === 'number' && typeof b === 'number' ? comparerValeurs(a, b) : String(a).localeCompare(String(b), 'fr', { sensitivity: 'base' })
     return c !== 0 ? c * f : x.id - y.id
   })
 }

@@ -144,3 +144,19 @@ describe('BO6 : rang dans l\u2019ann\u00e9e, ordre du classement, textes', () =>
     expect(trier(l, { cle: 'artiste', sens: 'asc' }).map((a) => `${a.artiste}:${a.rang}`)).toEqual(['Abe:2', 'Zed:1'])
   })
 })
+
+describe('BO10 : ordre et rang, même règle d’ex aequo', () => {
+  const mk = (id: number, note: number) => alb({ id, note, coeurs: 10 })
+  it('notes à 1e-14 près : même numéro, ordre par id, tri par note identique', () => {
+    const cl = classer([mk(4074, 18.6458022642483882), mk(4071, 18.6458022642483906), mk(4072, 18.6458022642483882)])
+    expect(cl.map((a) => a.rang)).toEqual([1, 1, 1])
+    expect(ordreClassement(cl).map((a) => a.id)).toEqual([4071, 4072, 4074])
+    expect(trier(cl, { cle: 'note', sens: 'desc' }).map((a) => a.id)).toEqual([4071, 4072, 4074])
+    expect(trier(cl, { cle: 'note', sens: 'asc' }).map((a) => a.id)).toEqual([4071, 4072, 4074])
+  })
+  it('notes vraiment différentes : rangs et ordre différents', () => {
+    const cl = classer([mk(1, 18.64), mk(2, 18.65)])
+    expect(cl.map((a) => a.rang)).toEqual([2, 1])
+    expect(ordreClassement(cl).map((a) => a.id)).toEqual([2, 1])
+  })
+})

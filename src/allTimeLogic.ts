@@ -140,6 +140,11 @@ export function versLigneRecherche(r: Record<string, unknown>): LigneRecherche {
 export const ANNEE_PAR_COEURS = 2021
 export const DERNIERE_ANNEE_RANG_HISTORIQUE = 2009
 
+// BO10 : deux valeurs à moins de 0,000001 près sont ex aequo (le calcul du navigateur diffère de l'Excel d'un écart infime). Règle unique du rang et de l'ordre.
+export const EPSILON_EX_AEQUO = 1e-6
+export const sontExAequo = (a: number, b: number): boolean => Math.abs(a - b) < EPSILON_EX_AEQUO
+export const comparerValeurs = (a: number, b: number): number => (sontExAequo(a, b) ? 0 : a - b)
+
 const valeurClassement = (l: LigneRang): number | null => (l.annee === ANNEE_PAR_COEURS ? l.coeurs : l.note)
 
 export function calculerRangs(lignes: readonly LigneRang[]): (number | null)[] {
@@ -151,7 +156,7 @@ export function calculerRangs(lignes: readonly LigneRang[]): (number | null)[] {
   return lignes.map((l) => {
     if (l.annee <= DERNIERE_ANNEE_RANG_HISTORIQUE) return l.rang_historique
     const v = valeurClassement(l)
-    return v === null ? null : 1 + (valeursParAnnee.get(l.annee) ?? []).filter((n) => n > v).length
+    return v === null ? null : 1 + (valeursParAnnee.get(l.annee) ?? []).filter((n) => n > v && !sontExAequo(n, v)).length
   })
 }
 

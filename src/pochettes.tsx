@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { carteAlbum, ligneRouge, texteNumero, texteRangSur } from './anneeLogic'
 import { chercherPochette, idMemorise } from './pochettesDeezer'
-import { decalage, decision, estToucher, indicePourId, indicesACharger, lienDeezer, nouvelIndice, toucheNavigation, urlPochetteDeezer, type Decision } from './pochetteLogic'
+import { cleAlbum, decalage, decision, detecterAppareil, estToucher, indicePourId, indiceSuivi, indicesACharger, lienDeezer, nouvelIndice, toucheNavigation, urlPochetteDeezer, type Decision } from './pochetteLogic'
 import type { AlbumClasse } from './types'
 
 interface Props {
@@ -15,6 +15,7 @@ interface Props {
   surEdition: (a: AlbumClasse) => void
 }
 
+const APPAREIL = detecterAppareil(typeof navigator === 'undefined' ? {} : navigator)
 const NEUTRE = 'neutre'
 type Pochette = string | typeof NEUTRE // adresse de l'image, ou image neutre
 const DUREE_SORTIE_MS = 140
@@ -48,19 +49,20 @@ function useFile() {
 
 export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEdition }: Props) {
   const [indice, setIndice] = useState(0)
+  const [idSuivi, setIdSuivi] = useState<number | null>(null) // la carte reste sur cet album si l'ordre change (correction)
   const [dx, setDx] = useState(0)
   const [phase, setPhase] = useState<'repos' | 'glisse' | 'sortie' | 'entree'>('repos')
-  const [pochettes, setPochettes] = useState<Record<number, Pochette>>({})
-  const [identifiants, setIdentifiants] = useState<Record<number, number>>({}) // album -> id Deezer trouvé (0 = rien de sûr), gardé même si l'image échoue
-  const enCours = useRef(new Set<number>()) // recherches lancées
-  const pannes = useRef(new Map<number, number>()) // album -> heure de la panne
-  const fenetre = useRef(new Set<number>()) // albums à charger maintenant
+  const [pochettes, setPochettes] = useState<Record<string, Pochette>>({}) // clé = album + ses données (cleAlbum)
+  const [identifiants, setIdentifiants] = useState<Record<string, number>>({}) // clé d'album -> id Deezer trouvé (0 = rien de sûr), gardé même si l'image échoue
+  const enCours = useRef(new Set<string>()) // recherches lancées
+  const pannes = useRef(new Map<string, number>()) // album -> heure de la panne
+  const fenetre = useRef(new Set<string>()) // albums à charger maintenant
   const minuteur = useRef<ReturnType<typeof setTimeout> | null>(null)
   const geste = useRef<{ x: number; y: number; t: number; largeur: number; horizontal: boolean | null; bouge: boolean } | null>(null)
   const enfiler = useFile()
 
   const n = ordre.length
-  const i = Math.min(indice, Math.max(n - 1, 0))
+  const i = indiceSuivi(ordre, idSuivi, indice)
   const album = ordre[i]
 
   useEffect(() => () => { if (minuteur.current) clearTimeout(minuteur.current) }, [])
@@ -71,38 +73,40 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
     const k = indicePourId(ordre, aVoir)
     if (k < 0) return
     setIndice(k)
+    setIdSuivi(aVoir)
     surVu()
   }, [aVoir, ordre, surVu])
 
   // Pochettes de l'album affiché, des deux suivants et du précédent : jamais toute l'année.
   useEffect(() => {
     const voulus = indicesACharger(i, n).map((k) => ordre[k])
-    fenetre.current = new Set(voulus.map((a) => a.id))
-    const fixer = (id: number, p: Pochette, idDeezer?: number) => {
-      setPochettes((m) => (m[id] === p ? m : { ...m, [id]: p }))
-      if (idDeezer !== undefined) setIdentifiants((m) => (m[id] === idDeezer ? m : { ...m, [id]: idDeezer }))
+    fenetre.current = new Set(voulus.map(cleAlbum))
+    const fixer = (cle: string, p: Pochette, idDeezer?: number) => {
+      setPochettes((m) => (m[cle] === p ? m : { ...m, [cle]: p }))
+      if (idDeezer !== undefined) setIdentifiants((m) => (m[cle] === idDeezer ? m : { ...m, [cle]: idDeezer }))
     }
     for (const a of voulus) {
-      if (pochettes[a.id] !== undefined || enCours.current.has(a.id)) continue
-      if (a.deezer_album_id !== null) { fixer(a.id, urlPochetteDeezer(a.deezer_album_id), a.deezer_album_id); continue }
-      if (!a.album) { fixer(a.id, NEUTRE); continue } // sans titre : rien à chercher
-      const panne = pannes.current.get(a.id)
-      if (panne !== undefined && Date.now() - panne < REPRISE_APRES_PANNE_MS) { fixer(a.id, NEUTRE); continue }
+      const cle = cleAlbum(a) // une réponse lancée avec l'ancien nom s'écrit sous l'ancienne clé : jamais affichée sous le nouveau
+      if (pochettes[cle] !== undefined || enCours.current.has(cle)) continue
+      if (a.deezer_album_id !== null) { fixer(cle, urlPochetteDeezer(a.deezer_album_id), a.deezer_album_id); continue }
+      if (!a.album) { fixer(cle, NEUTRE); continue } // sans titre : rien à chercher
+      const panne = pannes.current.get(cle)
+      if (panne !== undefined && Date.now() - panne < REPRISE_APRES_PANNE_MS) { fixer(cle, NEUTRE); continue }
       const connu = idMemorise(a.artiste, a.album)
-      if (connu !== undefined) { fixer(a.id, connu === 0 ? NEUTRE : urlPochetteDeezer(connu), connu); continue }
-      enCours.current.add(a.id)
+      if (connu !== undefined) { fixer(cle, connu === 0 ? NEUTRE : urlPochetteDeezer(connu), connu); continue }
+      enCours.current.add(cle)
       enfiler({
         id: a.id,
-        utile: () => { const ok = fenetre.current.has(a.id); if (!ok) enCours.current.delete(a.id); return ok },
+        utile: () => { const ok = fenetre.current.has(cle); if (!ok) enCours.current.delete(cle); return ok },
         lancer: async () => {
           try {
             const id = await chercherPochette(a.artiste, a.album!)
-            fixer(a.id, id === null ? NEUTRE : urlPochetteDeezer(id), id === null ? 0 : id)
+            fixer(cle, id === null ? NEUTRE : urlPochetteDeezer(id), id === null ? 0 : id)
           } catch {
-            pannes.current.set(a.id, Date.now()) // Deezer en panne : image neutre, la navigation continue
-            fixer(a.id, NEUTRE)
+            pannes.current.set(cle, Date.now()) // Deezer en panne : image neutre, la navigation continue
+            fixer(cle, NEUTRE)
           } finally {
-            enCours.current.delete(a.id)
+            enCours.current.delete(cle)
           }
         },
       })
@@ -112,7 +116,7 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
   // Les images voisines sont téléchargées d'avance (sans rien afficher).
   useEffect(() => {
     for (const k of indicesACharger(i, n)) {
-      const p = pochettes[ordre[k].id]
+      const p = pochettes[cleAlbum(ordre[k])]
       if (p && p !== NEUTRE) new Image().src = p
     }
   }, [i, n, ordre, pochettes])
@@ -130,6 +134,7 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
       const sens = sensDoigt !== 0 ? sensDoigt : d === 'suivant' ? -1 : 1 // suivant : la carte part vers la gauche
       if (sansAnimation()) {
         setIndice(cible)
+        setIdSuivi(ordre[cible]?.id ?? null)
         setDx(0)
         setPhase('repos')
         return
@@ -138,12 +143,13 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
       setDx(sens * largeur * 1.2)
       minuteur.current = setTimeout(() => {
         setIndice(cible)
+        setIdSuivi(ordre[cible]?.id ?? null)
         setDx(0)
         setPhase('entree')
         minuteur.current = setTimeout(() => setPhase('repos'), DUREE_SORTIE_MS)
       }, DUREE_SORTIE_MS)
     },
-    [phase, i, n],
+    [phase, i, n, ordre],
   )
 
   // Clavier : flèche droite = suivant, flèche gauche = précédent.
@@ -208,8 +214,9 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
   if (!album || !c) return <p data-testid="aucun-album">Aucun album</p>
 
   const rouge = ligneRouge(album)
-  const lien = lienDeezer(album.artiste, album.album, album.deezer_album_id ?? identifiants[album.id])
-  const p = pochettes[album.id]
+  const cle = cleAlbum(album)
+  const lien = lienDeezer(album.artiste, album.album, album.deezer_album_id ?? identifiants[cle], APPAREIL)
+  const p = pochettes[cle]
   const anime = phase !== 'glisse' && !sansAnimation()
   const style: React.CSSProperties = {
     transform: `translateX(${dx}px) rotate(${dx / 25}deg)`,
@@ -239,14 +246,14 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
         <div className="mx-auto" style={{ width: 'min(100%, 17rem, 30vh)' }}>
           {p !== undefined && p !== NEUTRE ? (
             <img
-              key={album.id}
+              key={cle}
               src={p}
               alt={`Pochette : ${album.album ? `${album.artiste} — ${album.album}` : album.artiste}`}
               data-testid="pochette-image"
               data-album={album.id}
               draggable={false}
               className="aspect-square w-full rounded-lg object-cover"
-              onError={() => setPochettes((m) => ({ ...m, [album.id]: NEUTRE }))}
+              onError={() => setPochettes((m) => ({ ...m, [cle]: NEUTRE }))}
             />
           ) : (
             <PochetteNeutre artiste={album.artiste} album={album.album} chargement={p === undefined} />
@@ -258,12 +265,12 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
           </p>
           <a
             href={lien.href}
-            target="_blank"
-            rel="noopener noreferrer"
+            {...(lien.nouvelOnglet ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
             aria-label={lien.libelle}
             title={lien.libelle}
             data-testid="lien-deezer"
             data-identifie={lien.identifie ? 'oui' : 'non'}
+            data-appareil={APPAREIL}
             draggable={false}
             onClick={surClicDeezer}
             className="absolute right-0 top-1/2 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-lg px-1 text-xs font-bold underline"
