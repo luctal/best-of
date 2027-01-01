@@ -1,7 +1,8 @@
 // Écran « All time » : filtres, tranches, répartition, formats, lien direct. Sans React, sans DOM, sans réseau.
 // Le centile et le rang viennent de la vue de la base : rien n'est recalculé ici.
 import type { SegmentCarte } from './anneeLogic'
-import { formaterNombre } from './calculLogic'
+import { estRouge, formaterNombre } from './calculLogic'
+import type { ItemCarte } from './pochetteLogic'
 import type { EntreeRecherche, LigneAllTime, LigneRang, LigneRecherche } from './types'
 
 export const PAS_TRANCHE = 200
@@ -109,6 +110,20 @@ export function detailCarteAllTime(l: LigneAllTime): SegmentCarte[] {
 export function marques(l: Pick<LigneAllTime, 'approximatif' | 'provisoire'>): string[] {
   return [...(l.provisoire ? ['provisoire'] : []), ...(l.approximatif ? ['approx.'] : [])]
 }
+
+// BO11 : éléments de carte du mode Pochettes de All time. L'identifiant Deezer n'est pas dans la vue : il vient de la liste légère (par id).
+// Le numéro est celui du classement général, quel que soit le filtre ; pas de total (la place manque).
+export function itemsAllTime(lignes: readonly LigneAllTime[], idsDeezer: ReadonlyMap<number, number | null>): ItemCarte[] {
+  return lignes.map((l) => ({
+    id: l.id, artiste: l.artiste, album: l.album, deezer_album_id: idsDeezer.get(l.id) ?? null, rang: l.rang_all_time,
+    numero: `n\u00b0 ${l.rang_all_time}`,
+    segments: [{ texte: String(l.annee) }, { texte: `centile ${formaterCentile(l.centile)}` }, ...(l.note !== null ? [{ texte: `note ${formaterNote(l.note)}`, gras: true }] : [])],
+    marques: marques(l), rouge: estRouge(l.note), aVerifier: false,
+  }))
+}
+
+// BO11 : un filtre est-il actif (période ou recherche) ? Top 50 / Top 100 restent visibles et ne comptent pas ici.
+export const filtreReplieActif = (f: Filtres): boolean => f.de !== null || f.a !== null || f.recherche.trim() !== ''
 
 // Lien direct : la page s'ouvre sur « All time » si l'adresse porte #all-time.
 export const estAdresseAllTime = (hash: string): boolean => hash === HASH_ALL_TIME

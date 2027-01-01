@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anneesPresentes, calculerRangs, construireIndex, detailCarteAllTime, estAdresseAllTime, filtrer, FILTRES_VIDES, formaterCentile, formaterEntier, marques, nomAlbum, repartition, resteAAfficher, simplifier, texteTotal, trancheSuivante, trierParRang, versLigneAllTime } from './allTimeLogic'
+import { anneesPresentes, filtreReplieActif, itemsAllTime, calculerRangs, construireIndex, detailCarteAllTime, estAdresseAllTime, filtrer, FILTRES_VIDES, formaterCentile, formaterEntier, marques, nomAlbum, repartition, resteAAfficher, simplifier, texteTotal, trancheSuivante, trierParRang, versLigneAllTime } from './allTimeLogic'
 import type { LigneAllTime } from './types'
 
 let n = 0
@@ -137,5 +137,42 @@ describe('ex aequo à 0,000001 près (BO10)', () => {
       { id: 2, annee: 2026, artiste: 'A', album: 'y', note: 18.6458022642483882, coeurs: 10, rang_historique: null, a_verifier: false },
     ])
     expect(idx.map((e) => e.rang)).toEqual([1, 1])
+  })
+})
+
+describe('BO11 : cartes All time', () => {
+  const ids = new Map<number, number | null>([[jeu[0].id, 777], [jeu[1].id, null]])
+  const items = itemsAllTime(jeu, ids)
+  it('numéro du classement général, sans total ; ex aequo : même numéro', () => {
+    expect(items.map((i) => i.numero)).toEqual(['n° 1', 'n° 2', 'n° 50', 'n° 50', 'n° 51', 'n° 100', 'n° 101'])
+    expect(items.map((i) => i.rang)).toEqual([1, 2, 50, 50, 51, 100, 101])
+  })
+  it('numéro et ordre restent ceux du classement général quand la liste est filtrée', () => {
+    const f = itemsAllTime(filtrer(jeu, { ...FILTRES_VIDES, recherche: 'weezer' }), ids)
+    expect(f.map((i) => i.numero)).toEqual(['n° 50', 'n° 50'])
+  })
+  it('identifiant Deezer rapproché par id ; absent de la liste légère : null', () => {
+    expect(items[0].deezer_album_id).toBe(777)
+    expect(items[1].deezer_album_id).toBeNull()
+    expect(items[2].deezer_album_id).toBeNull()
+  })
+  it('infos : année, centile, note en gras ; sans note : pas de segment note', () => {
+    expect(items[0].segments).toEqual([{ texte: '2019' }, { texte: 'centile 99,97' }, { texte: 'note 10,00', gras: true }])
+    expect(items[5].segments.map((g) => g.texte)).toEqual(['2006', 'centile 50,00'])
+  })
+  it('marques provisoire et approx. ; rouge seulement au-dessus de 10', () => {
+    expect(items[4].marques).toEqual(['provisoire'])
+    expect(items[5].marques).toEqual(['approx.'])
+    expect(items[0].marques).toEqual([])
+    const haut = itemsAllTime([l({ note: 10.01 }), l({ note: 10 }), l({ note: null })], new Map())
+    expect(haut.map((i) => i.rouge)).toEqual([true, false, false])
+  })
+  it('filtre replié actif : période ou recherche, pas le Top', () => {
+    expect(filtreReplieActif(FILTRES_VIDES)).toBe(false)
+    expect(filtreReplieActif({ ...FILTRES_VIDES, top: 50 })).toBe(false)
+    expect(filtreReplieActif({ ...FILTRES_VIDES, de: 2010 })).toBe(true)
+    expect(filtreReplieActif({ ...FILTRES_VIDES, a: 2015 })).toBe(true)
+    expect(filtreReplieActif({ ...FILTRES_VIDES, recherche: 'weezer' })).toBe(true)
+    expect(filtreReplieActif({ ...FILTRES_VIDES, recherche: '   ' })).toBe(false)
   })
 })

@@ -33,7 +33,7 @@ function attendu(lignes, annee) {
     const k = cle(l)
     if (k === null) return null
     if (annee <= 2009) return Number(k)
-    return 1 + lignes.filter((x) => cle(x) !== null && Number(cle(x)) > Number(k)).length
+    return 1 + lignes.filter((x) => cle(x) !== null && Number(cle(x)) - Number(k) >= 1e-6).length // BO10 : ex aequo à moins de 0,000001 près
   }
   const avec = lignes.map((l) => ({ ...l, rang: rang(l) }))
   avec.sort((a, b) => (a.rang ?? Infinity) - (b.rang ?? Infinity) || a.id - b.id)

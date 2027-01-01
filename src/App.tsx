@@ -103,7 +103,7 @@ export function App() {
         </div>
       )}
       {!erreur && legers === null && (vue === 'annee' || vue === 'ecoute') && <p>Chargement…</p>}
-      {vue === 'all-time' && <AllTime surChargement={setAllTime} />}
+      {vue === 'all-time' && <AllTime surChargement={setAllTime} legers={legers} />}
       {legers && annee !== null && vue === 'annee' && (
         <>
           <label className="mb-3 flex items-center gap-3 font-semibold" htmlFor="annee">

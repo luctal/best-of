@@ -695,4 +695,73 @@ GESTE DE LUC : relire ce CR ; décider pour la vue All time ; push par Luc aprè
 PROCHAIN POINT : après relecture, push, puis essai de l'ouverture dans l'appli Deezer (iPhone, Android)
 FENÊTRE : garder
 
+## Mission BO11 — 2027-01-01
+Niveau B, aucun geste C, aucun dépôt S3, aucun push. Travail dans /home/ubuntu/perso seulement (perso/best-of, perso/outils, captures perso/bench_bo11). Identité git : luctal.
+Commits lus : HEAD au départ = 9040bfa (BO10, local, non poussé ; BO10 terminée, relecture du chat encore attendue). Aucun autre commit depuis 33de5ad. BO11 s'appuie donc sur BO10 non poussée : le push de BO10 doit précéder ou accompagner celui de BO11.
+Hors de perso, accord de Luc déjà donné dans la session : ~/ops/jeton_lourd.sh et exécution du Chromium de ~/.cache/ms-playwright. Lecture seule sur le réseau : base Supabase (clé publique du dépôt) et api.deezer.com.
+
+### Ce qui a été fait
+- Carte indépendante de l'écran Année : `Pochettes` reçoit maintenant des `ItemCarte` (numéro en texte, infos, marques, rouge, à vérifier, id Deezer). Deux adaptateurs purs : `itemsAnnee` (anneeLogic.ts, « n° r sur total » inchangé) et `itemsAllTime` (allTimeLogic.ts, « n° 12 », sans total). Aucun code de carte copié.
+- All time : boutons « Liste » / « Pochettes » sous le titre, même apparence ; choix retenu sur l'appareil sous une clé à part (`bestof.mode-alltime`, celui de l'écran Année reste `bestof.mode-annee`) ; défaut Liste. La liste (tableau et cartes) ne change pas.
+- Carte All time : pochette, n° du classement général (rang_all_time), artiste, album, année, centile, note en gras, marques « provisoire » / « approx. », bouton Deezer (formes BO10 par appareil), rouge si note > 10 (mode Pochettes seulement). Départ au n° 1 ; ex aequo = même numéro, tous dans le parcours ; pas de modification d'album.
+- Identifiant Deezer : rapproché par id depuis `legers` (déjà chargé par App.tsx), aucune lecture de plus, vue et base inchangées.
+- Filtres : Top 50/100, période et recherche s'appliquent aux pochettes ; le numéro reste celui du général ; changer un filtre remonte au premier album filtré (`key` sur les filtres) ; filtre sans résultat : message actuel ; Liste ⇄ Pochettes garde les filtres.
+- Téléphone, mode Pochettes : période et recherche derrière un bouton « Filtres » (« Filtres (actif) » si période ou recherche posée, jamais pour le Top) ; « Afficher la suite » et la répartition masquées (aussi sur grand écran : sans objet en Pochettes) ; phrase d'explication masquée sur téléphone pour que la carte tienne.
+- 3 240 albums : une seule carte dans la page ; pochettes et identifiants gardés en mémoire = ±12 albums autour de la carte (`elaguer`, `clesAGarder`) ; chargement inchangé (affichée, deux suivantes, précédente) ; table des pannes purgée. Le cache sur l'appareil ne garde que des identifiants.
+- Dehors, non touché : écriture en base, vue, export Excel, push.
+
+### Mesures (mesuré / attendu / verdict)
+| contrôle | attendu | mesuré | verdict |
+|---|---|---|---|
+| tests (sous jeton) | tous verts | 17 fichiers, 274 tests passés (9 de plus que BO10) | OK |
+| build | sans avertissement | aucun | OK |
+| contrôle secrets | vide | « rien trouvé (107 fichiers) » | OK |
+| mutations (scripts/mutations_bo11.sh, 10) | toutes mordent | 10 / 10 MORD (numéro = id, id Deezer non rapproché, jamais rouge, marques perdues, recherche non comptée filtre actif, Top compté filtre actif, mémoire non bornée, élagage qui recrée l'objet, élagage à l'envers, total perdu sur Année) ; 2 mutations mal écrites au premier passage corrigées et rejouées | OK |
+| banc All time (scripts/bo11/banc.mjs, 360 / 390 / 1100 px, base réelle en lecture, Deezer simulé) | tous les contrôles | 89 OK, 0 KO | OK |
+| ouverture | n° 1, id 2539 (Vampire Weekend) | n° 1, id 2539, aux 3 largeurs ; Précédent désactivé | OK |
+| ordre des 50 premiers | identique à la vue | 51 albums (ex aequo au 50 inclus) dans l'ordre, id et numéro, aux 3 largeurs | OK |
+| ex aequo | n° 6 : tous visités | 2 albums au n° 6 (ids 3913 et 4070), les deux visités, même numéro | OK |
+| Top 50 | 51 albums, premier n° 1, borne haute | 51 ; parcours complet ; Suivant désactivé au dernier (n° 49 ; le rang 50 est vacant à cause des ex aequo) | OK |
+| changer de filtre | retour au premier | Top 100 depuis le 51e : indice 0, n° 1 | OK |
+| période 2010-2015 | 924 albums, numéros du général | 924 ; premier n° 3 (id 816) ; 12 premiers dans l'ordre de la vue ; bouton « Filtres (actif) » sur téléphone | OK |
+| recherche « weezer » | 9 albums, ordre de la vue | 9 ; n° 38, 48, 151, 255, 255, 562, 589, 778, 2071 ; borne haute | OK |
+| retour à la liste | mêmes filtres | « weezer », 9 albums, 9 lignes, aux 3 largeurs | OK |
+| filtre sans résultat | message actuel | « Aucun album pour ce filtre. », pas de carte | OK |
+| choix retenu | All time seul | bestof.mode-alltime = pochettes, mode-annee absent | OK |
+| balayage (360, 390, tactile) | gauche = suivant, droite = remonter | album A → B → A | OK |
+| bouton Deezer (simulé) | forme BO10 de l'appareil | album de la base : album/996382351 ; sans identifiant : recherche « Vampire Weekend Father of The Bride » ; android intent://, iphone deezer://, ordinateur https _blank ; toucher = adresse demandée, carte inchangée | OK |
+| Deezer coupé | la navigation continue | image neutre, liens identiques, aucun blocage | OK |
+| 390 × 800 (et 360) | carte entière visible sans défiler, filtres repliés | bas des boutons à 785 px, page 800 / 800 ; période, suite et répartition absentes | OK |
+| mise en page | aucun défilement horizontal, mot coupé, cible < 44 px | 390/390 ; aucun texte qui dépasse ; 13 cibles vérifiées ≥ 44 px | OK |
+| aucune écriture | aucun appel rpc | 0 | OK |
+| Deezer réel, 50 premiers | au moins 7 absentes | 38 pochettes, 12 absentes | OK |
+| écran Année : banc BO6 | vert | 206 OK, 0 KO (après mise à jour de la règle d'ex aequo du banc, voir ci-dessous) | OK |
+| écran Année : bancs BO9 et BO10 | verts | BO9 56 OK, BO10 36 OK, 0 KO | OK |
+Captures : /home/ubuntu/perso/bench_bo11/ (bo11_390_800.png, bo11_360_800.png, bo11_*_carte.png, bo11_*_filtres_ouverts.png, bo11_*_deezer_*.png) ; détail des 50 : bo11_reel_50.json.
+
+### Pochettes des 50 premiers (Deezer réel)
+38 trouvées (1 par l'identifiant de la base, 37 par la recherche), 12 absentes :
+- 7 sans titre en base (aucune recherche possible) : n° 11 Mansfield Tya, 13 Fleet Foxes, 14 Puggy, 18 Chris Garneau, 21 Beirut, 35 Stuck In The Sound, 40 Santogold ;
+- 5 avec titre, aucun album jugé sûr : n° 4 Fontaines DC — Dogrel (Deezer écrit « Fontaines D.C. », album 86258482 existe) ; n° 16 Apollo Brown and Guilty Simpson — Dice Game et n° 36 Wiley — Godfather (rien sur Deezer) ; n° 38 Weezer — Teal Album (Deezer : « Weezer (Teal Album) », 85310172 : refusé par la règle de mentions) ; n° 48 Weezer — SZNZ (Deezer : quatre albums « SZNZ: Autumn / Winter / Spring / Summer », aucun ne porte le titre seul). Causes lues à la main sur Deezer après le banc ; la règle de choix n'a pas été touchée (hors périmètre).
+
+### À savoir
+- Le banc BO6 (écran Année) calculait ses rangs attendus sans la tolérance d'ex aequo de BO10 : 8 KO (les ids 4071-4074 de 2026, maintenant tous n° 3). Ce n'est pas un défaut de BO11 ; le banc a été mis à jour (écart < 0,000001 = ex aequo, scripts/bo6/banc.mjs) et rejoué : 0 KO.
+- La page All time garde le défaut de la vue signalé au CR BO10 (4071 au n° 12, 4072-4074 au n° 24) : les cartes affichent le rang de la vue, donc ces quatre albums ont encore deux numéros différents en Pochettes. Décision de Luc attendue (voir BO10).
+- Des « Tout / Top 50 / Top 100 » déjà visibles sur téléphone : le bouton « Filtres » n'indique pas un Top (voulu).
+
+### Non prouvé
+- Marques « provisoire » / « approx. » : couvertes par les tests de logique ; aucune des 50 premières n'en porte, le banc ne les voit donc pas dans l'interface.
+- Mémoire sur un vrai parcours de plusieurs centaines de cartes : bornée par test, pas mesurée dans le navigateur (le banc parcourt 51 cartes au plus de suite).
+- L'ouverture réelle de l'appli Deezer sur téléphone (comme BO10) ; le banc intercepte l'adresse.
+- Deezer réel mesuré à 1100 px seulement ; ce sont les mêmes appels aux trois largeurs.
+
+Copies retirées / gardées : aucune copie ~/wt ; perso/best-of (commits locaux BO10, BO11, non poussés), perso/outils, perso/bench_bo10, perso/bench_bo11 gardés.
+
+## ÉTAT BO11 — 2027-01-01
+STATUT : code BO11 terminé et commité en local ; rien poussé
+ATTEND : relecture du chat
+GESTE DE LUC : relire ce CR ; décider pour la vue All time (BO10) ; push (BO10 puis BO11) par Luc après relecture, puis essai sur le vrai téléphone
+PROCHAIN POINT : après relecture, push, puis essai du mode Pochettes All time sur le téléphone
+FENÊTRE : garder
+
 Ne pas pousser avant la relecture du chat

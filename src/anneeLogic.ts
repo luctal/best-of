@@ -1,6 +1,7 @@
 // Écran « Année » : colonnes selon le format, tri, ligne rouge. Sans React, sans DOM, sans réseau.
 import { estRouge, formaterMois, formaterNombre } from './calculLogic'
 import { calculerRangs, comparerValeurs } from './allTimeLogic'
+import type { ItemCarte } from './pochetteLogic'
 import type { Album, AlbumClasse } from './types'
 
 export type CleColonne = 'rang' | 'artiste' | 'album' | 'adores' | 'pas_mal' | 'coeurs' | 'morceaux' | 'note' | 'mois'
@@ -162,3 +163,12 @@ export function trier(albums: readonly AlbumClasse[], tri: Tri): AlbumClasse[] {
 export const ligneRouge = (a: Pick<AlbumClasse, 'note'>): boolean => estRouge(a.note)
 
 export const anneesDisponibles = (annees: readonly number[]): number[] => [...new Set(annees)].sort((a, b) => b - a)
+
+// BO11 : éléments de carte du mode Pochettes de l'écran Année.
+export function itemsAnnee(ordre: readonly AlbumClasse[], total: number): ItemCarte[] {
+  return ordre.map((a) => ({
+    id: a.id, artiste: a.artiste, album: a.album, deezer_album_id: a.deezer_album_id, rang: a.rang,
+    numero: total > 0 && a.rang !== null ? texteRangSur(a.rang, total) : texteNumero(a.rang),
+    segments: carteAlbum(a).segments, marques: [], rouge: ligneRouge(a), aVerifier: a.a_verifier,
+  }))
+}

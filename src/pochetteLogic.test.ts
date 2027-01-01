@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choisirPochette, mentions, mentionsCompatibles, cleCache, decalage, decision, ecrireCache, estToucher, indicePourId, indicesACharger, lireCache, lireMode, nouvelIndice, requetesDeezer, toucheNavigation, urlPochetteDeezer, type Geste } from './pochetteLogic'
+import { choisirPochette, clesAGarder, cleAlbum, elaguer, RAYON_MEMOIRE, mentions, mentionsCompatibles, cleCache, decalage, decision, ecrireCache, estToucher, indicePourId, indicesACharger, lireCache, lireMode, nouvelIndice, requetesDeezer, toucheNavigation, urlPochetteDeezer, type Geste } from './pochetteLogic'
 import type { Candidat } from './morceauxLogic'
 
 const g = (p: Partial<Geste>): Geste => ({ dx: 0, dy: 0, dureeMs: 300, largeur: 390, indice: 5, total: 20, ...p })
@@ -172,5 +172,23 @@ describe('BO10 : The Sophs / goldstar (réponse réelle de Deezer, 01/01/2027)',
   it('« goldstar » trouve l’album 922568711 ; l’ancien titre « gold star » ne trouve que lui aussi, sans prendre un autre artiste', () => {
     expect(choisirPochette('The Sophs', 'goldstar', reponse)?.id).toBe(922568711)
     expect(choisirPochette('Imperial Triumphant', 'goldstar', reponse)?.id).toBe(680021821)
+  })
+})
+
+describe('BO11 : mémoire bornée', () => {
+  const ordre = Array.from({ length: 3240 }, (_, k) => ({ id: k + 1, artiste: 'A', album: `B${k}`, deezer_album_id: null as number | null }))
+  it('ne garde que les albums proches de la carte affichée', () => {
+    expect(clesAGarder(ordre, 0).size).toBe(RAYON_MEMOIRE + 1)
+    expect(clesAGarder(ordre, 1000).size).toBe(2 * RAYON_MEMOIRE + 1)
+    expect(clesAGarder(ordre, 3239).size).toBe(RAYON_MEMOIRE + 1)
+    expect(clesAGarder(ordre, 1000).has(cleAlbum(ordre[1000 + RAYON_MEMOIRE]))).toBe(true)
+    expect(clesAGarder(ordre, 1000).has(cleAlbum(ordre[1000 + RAYON_MEMOIRE + 1]))).toBe(false)
+  })
+  it('élaguer retire le reste, et rend le même objet si rien à retirer', () => {
+    const m: Record<string, string> = {}
+    for (let k = 0; k < 200; k++) m[cleAlbum(ordre[k])] = 'x'
+    const r = elaguer(m, clesAGarder(ordre, 100))
+    expect(Object.keys(r)).toHaveLength(2 * RAYON_MEMOIRE + 1)
+    expect(elaguer(r, clesAGarder(ordre, 100))).toBe(r)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anneesDisponibles, basculerTri, carteAlbum, classer, colonnesPourAnnee, nombreClasses, ordreClassement, texteNumero, texteRangSur, ligneRouge, texteCellule, trier, triNaturel, triParDefaut } from './anneeLogic'
+import { anneesDisponibles, basculerTri, carteAlbum, itemsAnnee, classer, colonnesPourAnnee, nombreClasses, ordreClassement, texteNumero, texteRangSur, ligneRouge, texteCellule, trier, triNaturel, triParDefaut } from './anneeLogic'
 import type { AlbumClasse } from './types'
 
 let n = 0
@@ -158,5 +158,17 @@ describe('BO10 : ordre et rang, même règle d’ex aequo', () => {
     const cl = classer([mk(1, 18.64), mk(2, 18.65)])
     expect(cl.map((a) => a.rang)).toEqual([2, 1])
     expect(ordreClassement(cl).map((a) => a.id)).toEqual([2, 1])
+  })
+})
+
+describe('BO11 : cartes de l’écran Année', () => {
+  it('numéro « n° r sur total », rouge, à vérifier, infos comme la carte d’origine', () => {
+    const a = alb({ id: 1, rang: 2, note: 11, a_verifier: true })
+    const [i] = itemsAnnee([a], 140)
+    expect(i.numero).toBe('n° 2 sur 140')
+    expect(i.rouge).toBe(true)
+    expect(i.aVerifier).toBe(true)
+    expect(i.segments).toEqual(carteAlbum(a).segments)
+    expect(itemsAnnee([alb({ rang: null })], 140)[0].numero).toBe('non classé')
   })
 })

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { anneesARecalculer, doublonDansAnnee, messageDoublon, saisieDepuis, valider, type Saisie } from './adminLogic'
 import type { Api } from './adminApi'
-import { basculerTri, carteAlbum, classer, colonnesPourAnnee, ligneRouge, nombreClasses, ordreClassement, texteCellule, texteNumero, trier, triNaturel, triParDefaut, type Tri } from './anneeLogic'
+import { basculerTri, carteAlbum, classer, colonnesPourAnnee, ligneRouge, itemsAnnee, nombreClasses, ordreClassement, texteCellule, texteNumero, trier, triNaturel, triParDefaut, type Tri } from './anneeLogic'
 import { DELAI_RECHERCHE_MS, detailCarteRecherche, DUREE_SURLIGNAGE_MS, rechercheActive, rechercher, texteTotal } from './allTimeLogic'
 import { chargerAnnee, chargerIndexRecherche } from './donnees'
 import { estRouge, formaterNombre, referenceDeLAnnee, referenceProvisoire } from './calculLogic'
@@ -115,7 +115,7 @@ export function Annee({ annee, meilleurs, legers, api, surChange, surOuvrirAnnee
   const classes = useMemo(() => (albums ? classer(albums) : []), [albums])
   const lignes = useMemo(() => trier(classes, tri), [classes, tri])
   const ordre = useMemo(() => ordreClassement(classes), [classes])
-  const nbClasses = useMemo(() => nombreClasses(classes), [classes])
+  const cartes = useMemo(() => itemsAnnee(ordre, nombreClasses(classes)), [ordre, classes])
   const provisoire = referenceProvisoire(meilleurs, annee)
   const surVu = useCallback(() => setAVoir(null), [])
 
@@ -183,7 +183,7 @@ export function Annee({ annee, meilleurs, legers, api, surChange, surOuvrirAnnee
         </p>
       )}
       {mode === 'pochettes' ? (
-        <Pochettes key={annee} ordre={ordre} total={nbClasses} admin={api !== null} clavier={edition === null} aVoir={aVoir} surVu={surVu} surEdition={setEdition} />
+        <Pochettes key={annee} ordre={cartes} admin={api !== null} clavier={edition === null} aVoir={aVoir} surVu={surVu} surEdition={(id) => setEdition(albums.find((x) => x.id === id) ?? null)} />
       ) : (<>
       <p className="mb-2 text-sm" data-testid="nombre-albums">{albums.length} albums</p>
       {etroit ? (

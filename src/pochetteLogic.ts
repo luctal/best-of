@@ -1,11 +1,13 @@
 // BO6 : mode « Pochettes » de l'écran Année. Logique pure : geste, voisins, cache, choix de la pochette, mode retenu. Sans React, sans DOM, sans réseau.
 import { choisirCandidat, motVersion, type Candidat } from './morceauxLogic'
 import { simplifier } from './allTimeLogic'
+import type { SegmentCarte } from './anneeLogic'
 
 export type Mode = 'liste' | 'pochettes'
 export const MODE_PAR_DEFAUT: Mode = 'liste'
 export const CLE_MODE = 'bestof.mode-annee'
 export const CLE_CACHE = 'bestof.pochettes.v1'
+export const CLE_MODE_ALL_TIME = 'bestof.mode-alltime' // BO11 : choix retenu séparément de celui de l'écran Année
 
 export const lireMode = (brut: string | null | undefined): Mode => (brut === 'pochettes' ? 'pochettes' : MODE_PAR_DEFAUT)
 
@@ -180,4 +182,34 @@ export const cleAlbum = (a: { id: number; artiste: string; album: string | null;
 export function indiceSuivi(ordre: readonly { id: number }[], idSuivi: number | null, indice: number): number {
   const k = idSuivi === null ? -1 : indicePourId(ordre, idSuivi)
   return k >= 0 ? k : Math.min(indice, Math.max(ordre.length - 1, 0))
+}
+
+// BO11 : ce que la carte a besoin de savoir d'un album, quel que soit l'écran (Année ou All time). Les écrans fabriquent ces éléments.
+export interface ItemCarte {
+  id: number
+  artiste: string
+  album: string | null
+  deezer_album_id: number | null
+  rang: number | null
+  numero: string // « n° 12 », « n° 12 sur 140 », « non classé »
+  segments: SegmentCarte[] // ligne d'informations
+  marques: string[] // « provisoire », « approx. »
+  rouge: boolean
+  aVerifier: boolean
+}
+
+// BO11 : la mémoire ne garde que les pochettes et identifiants proches de la carte affichée (3 240 albums à parcourir) ; le reste se retrouve par le cache de l'appareil.
+export const RAYON_MEMOIRE = 12
+export function elaguer<T>(m: Record<string, T>, gardes: ReadonlySet<string>): Record<string, T> {
+  const cles = Object.keys(m)
+  if (cles.every((k) => gardes.has(k))) return m
+  const r: Record<string, T> = {}
+  for (const k of cles) if (gardes.has(k)) r[k] = m[k]
+  return r
+}
+// Clés à garder autour de l'indice i (RAYON_MEMOIRE de chaque côté).
+export function clesAGarder(ordre: readonly { id: number; artiste: string; album: string | null; deezer_album_id: number | null }[], i: number): Set<string> {
+  const g = new Set<string>()
+  for (let k = Math.max(0, i - RAYON_MEMOIRE); k <= Math.min(ordre.length - 1, i + RAYON_MEMOIRE); k++) g.add(cleAlbum(ordre[k]))
+  return g
 }

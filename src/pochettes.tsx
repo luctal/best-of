@@ -1,18 +1,15 @@
 // BO6 : mode « Pochettes » de l'écran Année : un album à la fois, dans l'ordre du classement, au doigt, au clavier ou aux boutons.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { carteAlbum, ligneRouge, texteNumero, texteRangSur } from './anneeLogic'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { chercherPochette, idMemorise } from './pochettesDeezer'
-import { cleAlbum, decalage, decision, detecterAppareil, estToucher, indicePourId, indiceSuivi, indicesACharger, lienDeezer, nouvelIndice, toucheNavigation, urlPochetteDeezer, type Decision } from './pochetteLogic'
-import type { AlbumClasse } from './types'
+import { clesAGarder, cleAlbum, decalage, elaguer, decision, detecterAppareil, estToucher, indicePourId, indiceSuivi, indicesACharger, lienDeezer, nouvelIndice, toucheNavigation, urlPochetteDeezer, type Decision, type ItemCarte } from './pochetteLogic'
 
 interface Props {
-  ordre: AlbumClasse[] // albums dans l'ordre du classement (non classés à la fin)
-  total: number // nombre d'albums classés de l'année
-  admin: boolean // toucher la carte ouvre la modification
-  clavier: boolean // faux pendant une fenêtre de modification
-  aVoir: number | null // album à afficher (résultat de recherche touché)
-  surVu: () => void
-  surEdition: (a: AlbumClasse) => void
+  ordre: ItemCarte[] // éléments dans l'ordre de parcours
+  admin?: boolean // toucher la carte ouvre la modification (écran Année seulement)
+  clavier?: boolean // faux pendant une fenêtre de modification
+  aVoir?: number | null // album à afficher (résultat de recherche touché)
+  surVu?: () => void
+  surEdition?: (id: number) => void
 }
 
 const APPAREIL = detecterAppareil(typeof navigator === 'undefined' ? {} : navigator)
@@ -47,7 +44,7 @@ function useFile() {
   )
 }
 
-export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEdition }: Props) {
+export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, surVu, surEdition }: Props) {
   const [indice, setIndice] = useState(0)
   const [idSuivi, setIdSuivi] = useState<number | null>(null) // la carte reste sur cet album si l'ordre change (correction)
   const [dx, setDx] = useState(0)
@@ -74,7 +71,7 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
     if (k < 0) return
     setIndice(k)
     setIdSuivi(aVoir)
-    surVu()
+    surVu?.()
   }, [aVoir, ordre, surVu])
 
   // Pochettes de l'album affiché, des deux suivants et du précédent : jamais toute l'année.
@@ -85,6 +82,10 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
       setPochettes((m) => (m[cle] === p ? m : { ...m, [cle]: p }))
       if (idDeezer !== undefined) setIdentifiants((m) => (m[cle] === idDeezer ? m : { ...m, [cle]: idDeezer }))
     }
+    for (const [k, t] of pannes.current) if (Date.now() - t >= REPRISE_APRES_PANNE_MS) pannes.current.delete(k)
+    const gardes = clesAGarder(ordre, i)
+    setPochettes((m) => elaguer(m, gardes))
+    setIdentifiants((m) => elaguer(m, gardes))
     for (const a of voulus) {
       const cle = cleAlbum(a) // une réponse lancée avec l'ancien nom s'écrit sous l'ancienne clé : jamais affichée sous le nouveau
       if (pochettes[cle] !== undefined || enCours.current.has(cle)) continue
@@ -207,13 +208,12 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
   const dernierBalayage = useRef(-Infinity)
   function surClic() {
     if (performance.now() - dernierBalayage.current < 200) return // un balayage n'ouvre jamais la modification
-    if (admin && album) surEdition(album)
+    if (admin && album) surEdition?.(album.id)
   }
 
-  const c = useMemo(() => (album ? carteAlbum(album) : null), [album])
-  if (!album || !c) return <p data-testid="aucun-album">Aucun album</p>
+  if (!album) return <p data-testid="aucun-album">Aucun album</p>
 
-  const rouge = ligneRouge(album)
+  const rouge = album.rouge
   const cle = cleAlbum(album)
   const lien = lienDeezer(album.artiste, album.album, album.deezer_album_id ?? identifiants[cle], APPAREIL)
   const p = pochettes[cle]
@@ -241,7 +241,7 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
         onPointerUp={fin}
         onPointerCancel={annule}
         onClick={surClic}
-        {...(admin ? { role: 'button', tabIndex: 0, onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && surEdition(album) } : {})}
+        {...(admin ? { role: 'button', tabIndex: 0, onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && surEdition?.(album.id) } : {})}
       >
         <div className="mx-auto" style={{ width: 'min(100%, 17rem, 30vh)' }}>
           {p !== undefined && p !== NEUTRE ? (
@@ -261,7 +261,7 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
         </div>
         <div className="relative mt-2">
           <p className="text-center font-titre text-2xl font-extrabold tabular-nums" data-testid="rang-pochette" aria-live="polite">
-            {total > 0 && album.rang !== null ? texteRangSur(album.rang, total) : texteNumero(album.rang)}
+            {album.numero}
           </p>
           <a
             href={lien.href}
@@ -280,12 +280,17 @@ export function Pochettes({ ordre, total, admin, clavier, aVoir, surVu, surEditi
         </div>
         <p className="mt-1 break-words text-center text-lg font-semibold leading-tight" data-nom data-testid="artiste-pochette">
           {album.artiste}
-          {album.a_verifier && <span className="ml-1 text-xs font-normal text-ambre" data-testid="a-verifier">à vérifier</span>}
+          {album.aVerifier && <span className="ml-1 text-xs font-normal text-ambre" data-testid="a-verifier">à vérifier</span>}
         </p>
         {album.album && <p className="break-words text-center leading-tight" data-nom data-testid="album-pochette">{album.album}</p>}
-        {c.segments.length > 0 && (
+        {album.marques.length > 0 && (
+          <p className="text-center text-xs text-ambre" data-testid="marques-pochette">
+            {album.marques.map((m) => <span key={m} className="mx-1" data-testid="marque">{m}</span>)}
+          </p>
+        )}
+        {album.segments.length > 0 && (
           <p className="mt-1 text-center text-sm tabular-nums" data-testid="infos-pochette">
-            {c.segments.map((g, k) => <span key={k}>{k > 0 && ' \u00b7 '}{g.gras ? <strong>{g.texte}</strong> : g.texte}</span>)}
+            {album.segments.map((g, k) => <span key={k}>{k > 0 && ' \u00b7 '}{g.gras ? <strong>{g.texte}</strong> : g.texte}</span>)}
           </p>
         )}
       </div>
