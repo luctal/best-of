@@ -815,3 +815,58 @@ PROCHAIN POINT : BO12 après relecture
 FENÊTRE : garder
 
 Ne pas pousser avant la relecture du chat
+
+
+## Mission BO12 — 2027-01-01
+
+Lourd (bancs navigateur, build). Deux commits locaux : partie 1 `1ffbe78` (publiable seule), partie 2 `a972c90`, retouche `dd5e014`. Rien poussé, aucun S3, base réelle non touchée, SQL non joué.
+
+### Partie 1 — grande pochette (captures `bench_bo12/bo12_avant_*` et `bo12_apres_*`)
+Lien « Deezer » retiré (le nom artiste/titre reste le geste). Image demandée à Deezer en `xl` (1000 px, ≈160 Ko ; `big` = 400 px seulement). En-tête compact sur téléphone en mode Pochettes : recherche derrière une loupe, menu « Plus » (export Excel, admin : 2 touches), année + Liste/Pochettes sur une ligne, « Notes provisoires » courte ; le mode Liste ne change pas.
+
+| Largeur | Pochette avant | Pochette après | Cible | Nom / infos / Suivant (Année, hors admin) | Verdict |
+|---|---|---|---|---|---|
+| 360 × 740 | 163 px | 326 px | ≥ 270 | 535 / 559 / 620 ; page 740/740 | OK |
+| 390 × 800 | 176 px | 356 px | ≥ 300 | 565 / 589 / 650 ; page 800/800 | OK |
+| 1100 × 800 | 176 px | 384 px | ≥ 380 | 761 / 785 / 850 (Suivant et Modifier dépassent : permis) | OK |
+
+All time : 587 / 611 / 672 (360), 617 / 641 / 702 (390), 757 / 781 / 846 (1100). Tout ce qui est demandé est visible sans défiler ; seuls Suivant/Modifier dépassent sur ordinateur. Non mesuré : la fluidité du balayage avec les images xl sur un vrai réseau mobile (non prouvé).
+
+### Partie 2 — choisir la pochette
+- Bouton « Choisir la pochette » sous la carte (admin seulement ; ambre quand la pochette est neutre, discret sinon ; ni balayage ni Modifier) et dans « Modifier la ligne ». Fenêtre plein écran : recherche préremplie (« artiste album » ; titre seul pour VA/Various/Divers/Compilation ; repli titre seul puis artiste seul, avec la phrase « Recherche affichée : … »), 20 résultats puis « Afficher la suite », miniature + titre + artiste + année + morceaux + type, fiches lues 4 à la fois au plus (global), 2006-2010 : sortis l'année du classement ou l'année d'avant en tête, marqués. « Chercher dans l'appli Deezer » (liens BO10), « Coller le lien » (presse-papiers, champ manuel si refusé), liens longs/partage/piste reconnus, confirmation (grande pochette, « Corriger aussi le nom » cochée seulement si le titre manque), « Retirer ce choix ». Effet immédiat sur la carte (même album, même numéro, mêmes infos) puis relecture.
+- **Lien court** : essais faits (adresses factices, aucun compte Deezer) : `link.deezer.com` répond 302 sans en-tête CORS, oembed (`api.deezer.com/oembed`) répond 400/404 pour link.deezer.com et deezer.page.link. Illisible depuis le navigateur. Fonction écrite, **non déployée** : `scripts/bo12/lien_court/` (index.ts + LISEZMOI.md), limitée à ces deux domaines, renvoie seulement `{genre, id}`. L'appli l'appelle sous le nom `lien-court` ; absente, elle affiche « colle l'adresse longue ». Le chat la déploiera avec l'accord de Luc.
+- Fonction absente de la base : message « pas encore installé… Rien n'a été changé. », rien de cassé (banc).
+- Reprise après rechargement : le choix en cours est gardé dans `localStorage` (`bestof.choix-pochette`) ; au rechargement l'appli repasse par la porte admin (code retenu, revérifié) et rouvre la fenêtre sur le même album. Conséquence : un rechargement pendant un choix démarre sur l'écran Année (pas All time).
+- Autres changements : `interactive-widget=resizes-content` ajouté à la balise viewport (le clavier rétrécit la page : liste défilable, champ visible). Depuis « Modifier la ligne », un choix validé ferme la fenêtre Modifier (les saisies non enregistrées sont perdues).
+- **Effet sur l'écran Écoute** : un album identifié de cette façon porte son `deezer_album_id` ; l'écran Écoute le reconnaît donc comme déjà en base. C'est voulu.
+
+### Lectures réelles de Deezer (aucune écriture)
+- Ligne 4090 (VA, « Help! A Day In The Life », 19 morceaux) : prérempli « Help! A Day In The Life » (titre seul), 117 résultats ; en 1er : **256275482** « Help! A Day In The Life » — War Child Records, 2021, 19 morceaux. Le bon album est proposé en tête.
+- Ligne 4093 (« War child record », « Help (2) », 23 morceaux) : « War child record Help (2) », 9 résultats ; en 1er et 2e : **923653361** et **935952421**, « HELP(2) » War Child Records, 2026, 23 morceaux chacun (deux éditions identiques : l'une des deux est à choisir par Luc). Bon album présent.
+Script : `scripts/bo12/lecture_reelle.ts`.
+
+### SQL (`scripts/bo12/base.sql`, non joué) — essayé sur PostgreSQL jetable (`bash scripts/bo12/essai_sql.sh`, dossier sous /home/ubuntu/perso/tmp_bo12) : code invalide, id ≤ 0, noms null/vides inchangés, noms remplacés, titre manquant rempli, doublon de l'année refusé, autre année acceptée, retrait, ligne inconnue ou supprimée : toutes les vérifications passent.
+
+### Tests et bancs (mesuré / attendu / verdict)
+| Contrôle | Mesuré | Attendu | Verdict |
+|---|---|---|---|
+| vitest | 304 tests, 18 fichiers (30 nouveaux : lien, recherches, ordre 2006-2010, contenu envoyé, doublon, surcharges) | tout vert | OK |
+| Banc BO12 `taille` | 12 lignes | tout vert | OK |
+| Banc BO12 `choix`, 360 / 390 / 1100 | 82 / 82 / 79 contrôles, 0 KO (pochette absente puis choisie, remplacée, 2006 sans titre, nom gardé case décochée, doublon client et serveur, retrait, code refusé, Deezer coupé, connexion coupée, fonction absente, hors admin, balayage depuis le bouton, depuis Modifier, All time, aller-retour avec rechargement, liens long/partage/piste/court/texte, presse-papiers refusé, 20 + suite, fiches ≤ 4, VA + repli, clavier simulé) | 0 KO | OK |
+| Anciens bancs | bo13 127, bo6 (toutes parties) 208, bo9 55, bo10 36, bo11 89 : 0 KO | 0 KO | OK |
+| Contrôle des secrets | rien trouvé (127 fichiers) | vide | OK |
+| Build | sans avertissement | sans avertissement | OK |
+
+Défauts trouvés par le banc puis corrigés : 4 fiches en parallèle dépassées quand la recherche change (8) → verrou global à 4 ; fenêtre non rouverte après rechargement (pas en admin) → passage par la porte ; doublon non détecté dans mon banc (mauvaises données simulées) ; bancs adaptés seulement là où le retrait du lien Deezer, la loupe ou « Filtres • actif » l'imposaient (bo6, bo9, bo10, bo11, bo13).
+
+### Durées réelles des passages (hors attente du jeton) — `bench_bo12/durees.txt`
+taille 29 s ; choix 360 : 91 + 35 + 53 s ; choix 390 : 107 + 29 + 51 s ; choix 1100 : 117 + 47 + 98 s ; bo13 : 69, 58, 43, 48, 13 s ; bo6 : parcours 21, geste 58, liste 41 s. Sans jeton (GO de Luc) : vitest 18 s ; bo6 rapide 43, coupe 42, recherche 25, admin 31, mise en page 124, pochettes 70 s ; bo9 45, 70, 55 s ; bo10 73 s ; bo11 parcours 137, filtres 111, deezer 34, mise en page 10 s. Tous < 5 min.
+
+### Ce qui n'est pas prouvé / écart à l'ordre
+- **Mutations de la partie 2 : non jouées** (GO de Luc : pas de mutations). Le script est écrit (`scripts/mutations_bo12.sh`, 19 mutations, passages `scripts/bo12/passes_mutations.sh`) ; la morsure des tests n'est donc pas démontrée.
+- Jeton : build et banc partie 2 passés sous le jeton ; les derniers passages (vitest, bo6 rapide→pochettes, bo9, bo10, bo11) sans jeton, sur GO de Luc, un processus à la fois, nice 10. Un passage complet de 12 min lancé tôt a été arrêté pour respecter les passages courts. Le build de BO13 avait tourné sans jeton (déjà noté).
+- Vrai téléphone, vrai presse-papiers, vraie appli Deezer et vrai lien court : non essayés (simulés).
+
+GESTE DE LUC : relire ce CR ; déployer `scripts/bo12/base.sql` (fonction `choisir_album_deezer`) et, si voulu, la fonction `lien-court` ; push (BO10, BO11, BO13, BO12 dans l'ordre) par Luc après relecture.
+
+Ne pas pousser avant la relecture du chat
