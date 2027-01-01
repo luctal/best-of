@@ -11,6 +11,7 @@ mkdirSync(SORTIE, { recursive: true })
 const PARTIES = process.argv.slice(2).length ? process.argv.slice(2) : ['taille']
 const APP = 'http://localhost:5199/best-of/'
 const MESURE = process.env.MESURE === '1' // mesure seule (avant les changements) : aucun verdict
+const CODE_ESSAI = 'essai' // code factice saisi dans le banc (la base est simulée)
 const res = []
 let ko = 0
 const noter = (test, attendu, mesure, ok) => { if (!ok) ko++; res.push(`| ${test} | ${attendu} | ${mesure} | ${ok ? 'OK' : 'KO'} |`); console.error(ok ? 'ok ' : 'KO ', test, '|', mesure) }
@@ -293,7 +294,7 @@ if (PARTIES.includes('choix')) {
       await s.p.waitForFunction((n) => document.querySelector('[data-testid=pochette-image]')?.getAttribute('src')?.includes(`/album/${n}/image`), 6003, { timeout: 3000 })
       const apres = await etatCarte(s.p)
       noter(`${T} : effet immédiat, même album`, 'pochette 6003, lien Deezer 6003, mêmes id, numéro et infos', `${apres.image} ; ${apres.hrefNom} ; id ${apres.id} ${apres.rangTxt} / ${apres.infosTxt}`, pochetteAlbum(apres, 6003) && apres.hrefNom === lienAlbum(t, { deezer_album_id: 6003 }) && apres.id === avant.id && apres.rangTxt === avant.rangTxt && apres.infosTxt === avant.infosTxt)
-      noter(`${T} : contenu envoyé à la base`, '{code, id 101, album 6003, noms null}', JSON.stringify(argsDe(s)), idem(argsDe(s), { p_code: 'essai', p_id: 101, p_deezer_album_id: 6003, p_artiste: null, p_album: null }) && s.etat.ecritures.length === 1)
+      noter(`${T} : contenu envoyé à la base`, '{code, id 101, album 6003, noms null}', JSON.stringify(argsDe(s)), idem(argsDe(s), { p_code: CODE_ESSAI, p_id: 101, p_deezer_album_id: 6003, p_artiste: null, p_album: null }) && s.etat.ecritures.length === 1)
       const m = await s.p.evaluate(() => localStorage.getItem('bestof.choix-pochette'))
       noter(`${T} : fenêtre oubliée après la fin`, 'rien gardé', String(m), m === null)
       await fin(s, T)
@@ -310,7 +311,7 @@ if (PARTIES.includes('choix')) {
       await s.p.waitForFunction(() => document.querySelector('[data-testid=pochette-image]')?.getAttribute('src')?.includes('/album/6001/'), null, { timeout: 3000 })
       const apres = await etatCarte(s.p)
       noter(`${T} : remplacée`, 'pochette et lien Deezer 6001 ; nom, id, numéro, infos inchangés', `${apres.image} ; ${apres.hrefNom} ; ${apres.titre} ; id ${apres.id}`, pochetteAlbum(apres, 6001) && apres.hrefNom === lienAlbum(t, { deezer_album_id: 6001 }) && apres.titre === avant.titre && apres.id === 102 && apres.rangTxt === avant.rangTxt && apres.infosTxt === avant.infosTxt)
-      noter(`${T} : contenu envoyé`, 'id 102, album 6001, noms null', JSON.stringify(argsDe(s)), idem(argsDe(s), { p_code: 'essai', p_id: 102, p_deezer_album_id: 6001, p_artiste: null, p_album: null }))
+      noter(`${T} : contenu envoyé`, 'id 102, album 6001, noms null', JSON.stringify(argsDe(s)), idem(argsDe(s), { p_code: CODE_ESSAI, p_id: 102, p_deezer_album_id: 6001, p_artiste: null, p_album: null }))
       await fin(s, T)
     })
 
@@ -335,7 +336,7 @@ if (PARTIES.includes('choix')) {
       await s.p.waitForFunction(() => document.querySelector('[data-testid=album-pochette]')?.textContent === 'Gulag Orkestar', null, { timeout: 3000 })
       const apres = await etatCarte(s.p)
       noter(`${T} : titre rempli, même album`, 'titre Gulag Orkestar, pochette 8001, id 301 inchangé', `${apres.titre} ; ${apres.image} ; id ${apres.id}`, apres.titre === 'Gulag Orkestar' && pochetteAlbum(apres, 8001) && apres.id === avant.id && apres.rangTxt === avant.rangTxt)
-      noter(`${T} : contenu envoyé`, 'noms de Deezer', JSON.stringify(argsDe(s)), idem(argsDe(s), { p_code: 'essai', p_id: 301, p_deezer_album_id: 8001, p_artiste: 'Beirut', p_album: 'Gulag Orkestar' }))
+      noter(`${T} : contenu envoyé`, 'noms de Deezer', JSON.stringify(argsDe(s)), idem(argsDe(s), { p_code: CODE_ESSAI, p_id: 301, p_deezer_album_id: 8001, p_artiste: 'Beirut', p_album: 'Gulag Orkestar' }))
       await fin(s, T)
     })
 
@@ -347,7 +348,7 @@ if (PARTIES.includes('choix')) {
       await s.p.uncheck('[data-testid=corriger-nom]'); await valider(s); await fermee(s.p)
       await pause(400)
       const apres = await etatCarte(s.p)
-      noter(`${T} : noms non envoyés, titre toujours manquant`, 'noms null ; pas de titre affiché ; pochette 8001', `${JSON.stringify(argsDe(s))} ; titre ${apres.titre}`, idem(argsDe(s), { p_code: 'essai', p_id: 301, p_deezer_album_id: 8001, p_artiste: null, p_album: null }) && apres.titre === null && pochetteAlbum(apres, 8001))
+      noter(`${T} : noms non envoyés, titre toujours manquant`, 'noms null ; pas de titre affiché ; pochette 8001', `${JSON.stringify(argsDe(s))} ; titre ${apres.titre}`, idem(argsDe(s), { p_code: CODE_ESSAI, p_id: 301, p_deezer_album_id: 8001, p_artiste: null, p_album: null }) && apres.titre === null && pochetteAlbum(apres, 8001))
       await fin(s, T)
     })
 
@@ -385,7 +386,7 @@ if (PARTIES.includes('choix')) {
       noter(`${T} : bouton « Retirer ce choix »`, 'présent (un identifiant est retenu)', String(await presents(s.p, '[data-testid=retirer-choix]')), (await presents(s.p, '[data-testid=retirer-choix]')) === 1)
       await s.p.click('[data-testid=retirer-choix]'); await fermee(s.p); await pause(700)
       const apres = await etatCarte(s.p)
-      noter(`${T} : retour à la recherche automatique`, 'identifiant null, noms null ; lien de recherche ; même album', `${JSON.stringify(argsDe(s))} ; ${apres.hrefNom} ; id ${apres.id}`, idem(argsDe(s), { p_code: 'essai', p_id: 102, p_deezer_album_id: null, p_artiste: null, p_album: null }) && apres.hrefNom === lienAlbum(t, { artiste: 'Artiste 102', album: 'Titre 102', deezer_album_id: null }) && apres.id === 102 && apres.rangTxt === avant.rangTxt)
+      noter(`${T} : retour à la recherche automatique`, 'identifiant null, noms null ; lien de recherche ; même album', `${JSON.stringify(argsDe(s))} ; ${apres.hrefNom} ; id ${apres.id}`, idem(argsDe(s), { p_code: CODE_ESSAI, p_id: 102, p_deezer_album_id: null, p_artiste: null, p_album: null }) && apres.hrefNom === lienAlbum(t, { artiste: 'Artiste 102', album: 'Titre 102', deezer_album_id: null }) && apres.id === 102 && apres.rangTxt === avant.rangTxt)
       await fin(s, T)
     })
 
@@ -478,7 +479,7 @@ if (PARTIES.includes('choix')) {
       await s.p.waitForFunction(() => document.querySelectorAll('[role=dialog]').length === 0, null, { timeout: 4000 })
       await s.p.waitForFunction(() => document.querySelector('[data-testid=pochette-image]')?.getAttribute('src')?.includes('/album/6003/'), null, { timeout: 4000 })
       const apres = await etatCarte(s.p)
-      noter(`${T} : choix écrit, fenêtre fermée, carte à jour`, 'pochette 6003, même album, aucune fenêtre', `${apres.image} ; id ${apres.id} ; fenêtres ${await dialog(s.p)}`, pochetteAlbum(apres, 6003) && apres.id === avant.id && (await dialog(s.p)) === 0 && idem(argsDe(s), { p_code: 'essai', p_id: 101, p_deezer_album_id: 6003, p_artiste: null, p_album: null }))
+      noter(`${T} : choix écrit, fenêtre fermée, carte à jour`, 'pochette 6003, même album, aucune fenêtre', `${apres.image} ; id ${apres.id} ; fenêtres ${await dialog(s.p)}`, pochetteAlbum(apres, 6003) && apres.id === avant.id && (await dialog(s.p)) === 0 && idem(argsDe(s), { p_code: CODE_ESSAI, p_id: 101, p_deezer_album_id: 6003, p_artiste: null, p_album: null }))
       await fin(s, T)
     })
 
@@ -519,7 +520,7 @@ if (PARTIES.includes('choix')) {
       const nd = await txt(s.p, '[data-testid=nom-deezer]')
       noter(`${T} : lien collé après le retour`, 'album reconnu tout de suite', String(nd), /Titre 101/.test(nd ?? ''))
       await valider(s); await fermee(s.p)
-      noter(`${T} : choix écrit`, 'id 101, album 6003', JSON.stringify(argsDe(s)), idem(argsDe(s), { p_code: 'essai', p_id: 101, p_deezer_album_id: 6003, p_artiste: null, p_album: null }))
+      noter(`${T} : choix écrit`, 'id 101, album 6003', JSON.stringify(argsDe(s)), idem(argsDe(s), { p_code: CODE_ESSAI, p_id: 101, p_deezer_album_id: 6003, p_artiste: null, p_album: null }))
       await fin(s, T)
     })
 

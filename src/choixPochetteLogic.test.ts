@@ -110,18 +110,19 @@ describe('libellés', () => {
   })
 })
 
+const CODE = 'code-de-test'
 describe('contenu envoyé à la base', () => {
   it('sans correction de nom : les noms partent à null (inchangés)', () => {
-    expect(argumentsChoix('secret', 4090, 86258482, null)).toEqual({ p_code: 'secret', p_id: 4090, p_deezer_album_id: 86258482, p_artiste: null, p_album: null })
+    expect(argumentsChoix(CODE, 4090, 86258482, null)).toEqual({ p_code: CODE, p_id: 4090, p_deezer_album_id: 86258482, p_artiste: null, p_album: null })
   })
   it('avec correction : noms de Deezer, sans espaces autour', () => {
-    expect(argumentsChoix('c', 4090, 5, { artiste: ' Various Artists ', album: ' Help! A Day In The Life ' })).toEqual({ p_code: 'c', p_id: 4090, p_deezer_album_id: 5, p_artiste: 'Various Artists', p_album: 'Help! A Day In The Life' })
+    expect(argumentsChoix(CODE, 4090, 5, { artiste: ' Various Artists ', album: ' Help! A Day In The Life ' })).toEqual({ p_code: CODE, p_id: 4090, p_deezer_album_id: 5, p_artiste: 'Various Artists', p_album: 'Help! A Day In The Life' })
   })
   it('un nom vide de Deezer ne remplace rien', () => {
-    expect(argumentsChoix('c', 1, 5, { artiste: '', album: 'X' })).toEqual({ p_code: 'c', p_id: 1, p_deezer_album_id: 5, p_artiste: null, p_album: 'X' })
+    expect(argumentsChoix(CODE, 1, 5, { artiste: '', album: 'X' })).toEqual({ p_code: CODE, p_id: 1, p_deezer_album_id: 5, p_artiste: null, p_album: 'X' })
   })
   it('retirer le choix : identifiant null, noms inchangés', () => {
-    expect(argumentsChoix('c', 1, null, null)).toEqual({ p_code: 'c', p_id: 1, p_deezer_album_id: null, p_artiste: null, p_album: null })
+    expect(argumentsChoix(CODE, 1, null, null)).toEqual({ p_code: CODE, p_id: 1, p_deezer_album_id: null, p_artiste: null, p_album: null })
   })
   it('case « Corriger aussi le nom » : cochée seulement si le titre manque', () => {
     expect(corrigerNomParDefaut(null)).toBe(true)
