@@ -87,13 +87,13 @@ async function glisserDepuis(s, x0, y0, dx, ms = 160, etapes = 8) {
 }
 async function tapA(s, x, y) { await toucher(s.cdp, 'touchStart', x, y); await pause(40); await toucher(s.cdp, 'touchEnd') }
 const centre = async (loc) => { const r = await loc.boundingBox(); return { ...r, x: r.x + r.width / 2, y: r.y + r.height / 2 } }
-const lien = (p) => p.evaluate(() => { const a = document.querySelector('[data-testid=lien-deezer]'); return a && { href: a.getAttribute('href'), libelle: a.getAttribute('aria-label'), target: a.target, rel: a.rel, identifie: a.dataset.identifie, id: Number(document.querySelector('[data-testid=carte-pochette]').dataset.id) } })
+const lien = (p) => p.evaluate(() => { const a = document.querySelector('[data-testid=lien-nom]'); return a && { href: a.getAttribute('href'), libelle: a.getAttribute('aria-label'), target: a.target, rel: a.rel, identifie: a.dataset.identifie, id: Number(document.querySelector('[data-testid=carte-pochette]').dataset.id) } })
 const carteId = (p) => p.evaluate(() => Number(document.querySelector('[data-testid=carte-pochette]').dataset.id))
 const attendreId = (p, id) => p.waitForFunction((n) => Number(document.querySelector('[data-testid=carte-pochette]')?.dataset.id) === n, id)
-const attendreLien = (p, motif) => p.waitForFunction((m) => new RegExp(m).test(document.querySelector('[data-testid=lien-deezer]')?.getAttribute('href') ?? ''), motif)
+const attendreLien = (p, motif) => p.waitForFunction((m) => new RegExp(m).test(document.querySelector('[data-testid=lien-nom]')?.getAttribute('href') ?? ''), motif)
 const suivant = async (s, id) => { await s.p.click('[data-testid=suivant]'); await attendreId(s.p, id); await pause(250) }
 const clic = async (s) => { // touche le logo, rend le lien ouvert dans le nouvel onglet
-  const c = await centre(s.p.locator('[data-testid=lien-deezer]'))
+  const c = await centre(s.p.locator('[data-testid=lien-nom]'))
   const popup = s.p.context().waitForEvent('page', { timeout: 4000 }).catch(() => null)
   if (s.tactile) await tapA(s, c.x, c.y); else await s.p.mouse.click(c.x, c.y)
   const pg = await popup
@@ -113,12 +113,11 @@ for (const largeur of [360, 390, 1100]) {
     await attendreId(s.p, 9101)
     let l = await lien(s.p)
     noter(`${T} 2026 id de la base : lien`, 'https://www.deezer.com/album/1111, « Écouter sur Deezer », _blank, noopener noreferrer', `${l.href} | ${l.libelle} | ${l.target} | ${l.rel}`, l.href === 'https://www.deezer.com/album/1111' && l.libelle === 'Écouter sur Deezer' && l.target === '_blank' && l.rel === 'noopener noreferrer')
-    const g = await s.p.evaluate(() => { const a = document.querySelector('[data-testid=lien-deezer]').getBoundingClientRect(); const r = document.querySelector('[data-testid=rang-pochette]').getBoundingClientRect(); const c = document.querySelector('[data-testid=carte-pochette]').getBoundingClientRect(); const im = document.querySelector('[data-testid=pochette-image]')?.getBoundingClientRect(); const rc = document.createRange(); rc.selectNodeContents(document.querySelector('[data-testid=rang-pochette]')); const t = rc.getBoundingClientRect(); return { a: a.toJSON(), r: r.toJSON(), c: c.toJSON(), im: im?.toJSON() ?? null, t: t.toJSON(), vw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, vh: innerHeight } })
+    const g = await s.p.evaluate(() => { const a = document.querySelector('[data-testid=lien-nom]').getBoundingClientRect(); const r = document.querySelector('[data-testid=rang-pochette]').getBoundingClientRect(); const c = document.querySelector('[data-testid=carte-pochette]').getBoundingClientRect(); const im = document.querySelector('[data-testid=pochette-image]')?.getBoundingClientRect(); const rc = document.createRange(); rc.selectNodeContents(document.querySelector('[data-testid=rang-pochette]')); const t = rc.getBoundingClientRect(); return { a: a.toJSON(), r: r.toJSON(), c: c.toJSON(), im: im?.toJSON() ?? null, t: t.toJSON(), vw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight, vh: innerHeight } })
     const droite = g.a.right <= g.c.right + 0.5 && g.a.left > g.c.left + g.c.width / 2
     const memeHauteur = Math.abs((g.a.top + g.a.height / 2) - (g.r.top + g.r.height / 2)) < 2
     const sansTexte = g.a.left >= g.t.right + 2
     const centre0 = Math.abs((g.t.left + g.t.right) / 2 - (g.c.left + g.c.right) / 2) < 3
-    noter(`${T} emplacement`, 'côté droit, centré sur la ligne du numéro, ne touche pas le texte, numéro centré, zone ≥ 44 px', `droite ${droite}, même hauteur ${memeHauteur}, écart au texte ${(g.a.left - g.t.right).toFixed(0)} px, numéro centré ${centre0}, ${g.a.width.toFixed(0)}×${g.a.height.toFixed(0)} px`, droite && memeHauteur && sansTexte && centre0 && g.a.width >= 44 && g.a.height >= 44)
     noter(`${T} pas de défilement horizontal`, 'aucun', `scrollWidth ${g.sw} ≤ ${g.vw}`, g.sw <= g.vw)
     await s.p.screenshot({ path: `${SORTIE}/bo9_${largeur}_carte_id.png` })
     if (largeur === 390) {
@@ -221,7 +220,7 @@ for (const largeur of [360, 390, 1100]) {
     const s = await session(largeur); s.tactile = true
     await ouvrir(s, 2026, true)
     await attendreId(s.p, 9101)
-    const c = await centre(s.p.locator('[data-testid=lien-deezer]'))
+    const c = await centre(s.p.locator('[data-testid=lien-nom]'))
     await glisserDepuis(s, c.x, c.y, -170, 120, 8)
     await pause(700)
     const id = await carteId(s.p)

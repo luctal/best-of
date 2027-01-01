@@ -16,6 +16,7 @@ interface Props {
   api?: Api | null // BO13 : présent seulement en mode admin (modification d'une ligne)
   meilleurs?: Record<number, number>
   surChange?: () => Promise<void> | void // recharge la liste légère et les meilleurs scores (App)
+  surMode?: (pochettes: boolean) => void // BO12 : prévient la page que ce mode est actif (en-tête compact)
 }
 
 function modeRetenu(): Mode {
@@ -43,7 +44,7 @@ function Marques({ l }: { l: LigneAllTime }) {
   )
 }
 
-export function AllTime({ surChargement, legers = null, api = null, meilleurs = {}, surChange }: Props) {
+export function AllTime({ surChargement, legers = null, api = null, meilleurs = {}, surChange, surMode }: Props) {
   const [lignes, setLignes] = useState<LigneAllTime[] | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [filtres, setFiltres] = useState<Filtres>(FILTRES_VIDES)
@@ -54,6 +55,12 @@ export function AllTime({ surChargement, legers = null, api = null, meilleurs = 
   const [version, setVersion] = useState(0) // incrémentée après une modification : relit le classement
   const [edition, setEdition] = useState<Album | null>(null)
   const [erreurEdition, setErreurEdition] = useState<string | null>(null)
+
+  const repliables = mode === 'pochettes' && etroit // BO11 : période et recherche derrière « Filtres » sur téléphone (BO12 : à côté de Liste / Pochettes)
+  useEffect(() => {
+    surMode?.(mode === 'pochettes')
+    return () => surMode?.(false)
+  }, [mode, surMode])
 
   useEffect(() => {
     const t0 = performance.now()
@@ -106,7 +113,6 @@ export function AllTime({ surChargement, legers = null, api = null, meilleurs = 
   if (erreur) return <p className="rounded-lg bg-bordeaux/10 p-3 text-bordeaux" role="alert">{erreur}</p>
   if (lignes === null) return <p>Chargement…</p>
 
-  const repliables = mode === 'pochettes' && etroit // BO11 : période et recherche derrière « Filtres » sur téléphone
   const visibles = filtrees.slice(0, affichees)
   const reste = resteAAfficher(visibles.length, filtrees.length)
   const optionsAnnee = (vide: string) => (
@@ -118,29 +124,34 @@ export function AllTime({ surChargement, legers = null, api = null, meilleurs = 
 
   return (
     <section>
-      <h2 className={`font-titre text-xl font-extrabold ${mode === 'pochettes' && etroit ? 'sr-only' : ''}`}>All time</h2>
-      <div className="my-2 flex gap-2" role="group" aria-label="Affichage" data-testid="choix-mode">
-        {(['liste', 'pochettes'] as const).map((m) => (
-          <button key={m} type="button" data-testid={`mode-${m}`} aria-pressed={mode === m} className={`min-h-11 rounded-xl px-5 font-titre font-semibold ${mode === m ? 'bg-vert-sombre text-fond' : 'bg-mist'}`} onClick={() => choisirMode(m)}>
-            {m === 'liste' ? 'Liste' : 'Pochettes'}
-          </button>
-        ))}
-      </div>
-      {!(mode === 'pochettes' && etroit) && <p className="mb-1 text-sm">{EXPLICATION}</p>}
-      <p className="mb-2 text-sm font-semibold" data-testid="nombre-albums" data-total={filtrees.length}>{texteTotal(filtrees.length, lignes.length)}</p>
-
-      <div className="mb-3 space-y-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Portée du classement">
-          {TOPS.map((t) => (
-            <button key={t.titre} type="button" aria-pressed={filtres.top === t.valeur} data-testid={`top-${t.valeur}`} className={`min-h-11 rounded-xl px-4 font-titre font-semibold ${filtres.top === t.valeur ? 'bg-vert-sombre text-fond' : 'bg-mist'}`} onClick={() => change({ top: t.valeur })}>{t.titre}</button>
+      <h2 className={`font-titre text-xl font-extrabold ${mode === 'pochettes' ? 'sr-only' : ''}`}>All time</h2>
+      <div className={`flex items-center gap-2 ${repliables ? 'mb-2' : 'my-2'}`} data-testid="ligne-modes">
+        <div className="flex gap-2" role="group" aria-label="Affichage" data-testid="choix-mode">
+          {(['liste', 'pochettes'] as const).map((m) => (
+            <button key={m} type="button" data-testid={`mode-${m}`} aria-pressed={mode === m} className={`min-h-11 rounded-xl font-titre font-semibold ${repliables ? 'px-3' : 'px-5'} ${mode === m ? 'bg-vert-sombre text-fond' : 'bg-mist'}`} onClick={() => choisirMode(m)}>
+              {m === 'liste' ? 'Liste' : 'Pochettes'}
+            </button>
           ))}
         </div>
         {repliables && (
-          <button type="button" data-testid="filtres-bouton" data-actif={filtreReplieActif(filtres) ? 'oui' : 'non'} aria-expanded={filtresOuverts} aria-controls="filtres-replies" className={`min-h-11 rounded-xl px-4 font-titre font-semibold ${filtreReplieActif(filtres) ? 'bg-rose/60 text-bordeaux' : 'bg-mist'}`} onClick={() => setFiltresOuverts((o) => !o)}>
-            Filtres{filtreReplieActif(filtres) ? ' (actif)' : ''}
+          <button type="button" data-testid="filtres-bouton" data-actif={filtreReplieActif(filtres) ? 'oui' : 'non'} aria-expanded={filtresOuverts} aria-controls="filtres-replies" className={`min-h-11 rounded-xl px-3 font-titre font-semibold ${filtreReplieActif(filtres) ? 'bg-rose/60 text-bordeaux' : 'bg-mist'}`} onClick={() => setFiltresOuverts((o) => !o)}>
+            Filtres{filtreReplieActif(filtres) ? ' • actif' : ''}
           </button>
         )}
-        {(!repliables || filtresOuverts) && (<div id="filtres-replies" className="space-y-3">
+      </div>
+      {mode === 'liste' && <p className="mb-1 text-sm">{EXPLICATION}</p>}
+      {mode === 'liste' && <p className="mb-2 text-sm font-semibold" data-testid="nombre-albums" data-total={filtrees.length}>{texteTotal(filtrees.length, lignes.length)}</p>}
+
+      <div className={`${repliables ? 'mb-2' : 'mb-3'} space-y-3`}>
+        <div className="flex items-center gap-2">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Portée du classement">
+            {TOPS.map((t) => (
+              <button key={t.titre} type="button" aria-pressed={filtres.top === t.valeur} data-testid={`top-${t.valeur}`} className={`min-h-11 rounded-xl font-titre font-semibold ${repliables ? 'px-3' : 'px-4'} ${filtres.top === t.valeur ? 'bg-vert-sombre text-fond' : 'bg-mist'}`} onClick={() => change({ top: t.valeur })}>{t.titre}</button>
+            ))}
+          </div>
+          {mode === 'pochettes' && <p className="ml-auto text-xs font-semibold" data-testid="nombre-albums" data-total={filtrees.length}>{texteTotal(filtrees.length, lignes.length)}</p>}
+        </div>
+        {(!repliables || filtresOuverts) && (<div id="filtres-replies" className={`space-y-3 ${mode === 'pochettes' ? 'sm:flex sm:items-end sm:gap-3 sm:space-y-0' : ''}`}>
         <div className="grid grid-cols-2 gap-2 sm:max-w-md">
           <label className="block text-sm font-semibold">De
             <select className={`${champ} mt-1`} data-testid="periode-de" value={filtres.de ?? ''} onChange={(e) => change({ de: e.target.value === '' ? null : Number(e.target.value) })}>{optionsAnnee('Début')}</select>
@@ -149,7 +160,7 @@ export function AllTime({ surChargement, legers = null, api = null, meilleurs = 
             <select className={`${champ} mt-1`} data-testid="periode-a" value={filtres.a ?? ''} onChange={(e) => change({ a: e.target.value === '' ? null : Number(e.target.value) })}>{optionsAnnee('Fin')}</select>
           </label>
         </div>
-        <label className="block text-sm font-semibold sm:max-w-md">Recherche
+        <label className="block text-sm font-semibold sm:max-w-md sm:flex-1">Recherche
           <input type="search" className={`${champ} mt-1`} data-testid="recherche" placeholder="Artiste ou album" value={filtres.recherche} onChange={(e) => change({ recherche: e.target.value })} />
         </label>
         </div>)}

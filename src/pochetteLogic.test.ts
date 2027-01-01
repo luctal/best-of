@@ -133,7 +133,7 @@ describe('pochette : jamais celle d’un autre album', () => {
     expect(choisirPochette('Weezer', 'Pinkerton', [])).toBeNull()
   })
   it('adresse de l’image par identifiant', () => {
-    expect(urlPochetteDeezer(302127)).toBe('https://api.deezer.com/album/302127/image?size=big')
+    expect(urlPochetteDeezer(302127)).toBe('https://api.deezer.com/album/302127/image?size=xl')
   })
   it('recherches : ciblée puis libre', () => {
     expect(requetesDeezer('Weezer', 'Pinkerton')).toEqual(['artist:"Weezer" album:"Pinkerton"', 'Weezer Pinkerton'])

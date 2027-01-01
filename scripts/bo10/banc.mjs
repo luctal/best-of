@@ -97,7 +97,7 @@ async function ouvrir(s, admin) {
   // l'ouverture (balayage), puis on empêche la navigation vers deezer:// ou intent:// (rien à ouvrir dans le banc).
   await p.evaluate(() => {
     document.getElementById('root').addEventListener('click', (e) => {
-      const el = e.target instanceof Element ? e.target.closest('a[data-testid=lien-deezer]') : null
+      const el = e.target instanceof Element ? e.target.closest('a[data-testid=lien-nom]') : null
       if (!el) return
       if (!e.defaultPrevented) window.__ouverts.push({ href: el.getAttribute('href'), target: el.getAttribute('target'), annule: false })
       e.preventDefault()
@@ -114,9 +114,9 @@ async function ouvrir(s, admin) {
   await p.click('[data-testid=mode-pochettes]')
   await p.waitForSelector('[data-testid=carte-pochette]')
 }
-const carte = (p) => p.evaluate(() => { const c = document.querySelector('[data-testid=carte-pochette]'); const a = document.querySelector('[data-testid=lien-deezer]'); return { id: Number(c.dataset.id), indice: Number(c.dataset.indice), rang: c.dataset.rang, href: a.getAttribute('href'), target: a.getAttribute('target'), image: !!document.querySelector('[data-testid=pochette-image]'), titre: document.querySelector('[data-testid=album-pochette]')?.textContent ?? null } })
+const carte = (p) => p.evaluate(() => { const c = document.querySelector('[data-testid=carte-pochette]'); const a = document.querySelector('[data-testid=lien-nom]'); return { id: Number(c.dataset.id), indice: Number(c.dataset.indice), rang: c.dataset.rang, href: a.getAttribute('href'), target: a.getAttribute('target'), image: !!document.querySelector('[data-testid=pochette-image]'), titre: document.querySelector('[data-testid=album-pochette]')?.textContent ?? null } })
 const attendreId = (p, id) => p.waitForFunction((n) => Number(document.querySelector('[data-testid=carte-pochette]')?.dataset.id) === n, id)
-const attendreLien = (p, motif) => p.waitForFunction((m) => new RegExp(m).test(document.querySelector('[data-testid=lien-deezer]')?.getAttribute('href') ?? ''), motif)
+const attendreLien = (p, motif) => p.waitForFunction((m) => new RegExp(m).test(document.querySelector('[data-testid=lien-nom]')?.getAttribute('href') ?? ''), motif)
 const suivant = async (s, id) => { await s.p.click('[data-testid=suivant]'); await attendreId(s.p, id); await pause(250) }
 const ouverts = (p) => p.evaluate(() => window.__ouverts.filter((o) => !o.annule))
 
@@ -130,7 +130,7 @@ for (const app of APPAREILS) {
   let c = await carte(s.p)
   const att = attenduPour(app.nom, 'album/1111')
   noter(`${T} album de la base : adresse`, `${att}${app.nom === 'ordinateur' ? ', nouvel onglet' : ', même fenêtre (sans target)'}`, `${c.href} | target ${c.target}`, c.href === att && (app.nom === 'ordinateur' ? c.target === '_blank' : c.target === null))
-  await s.p.click('[data-testid=lien-deezer]')
+  await s.p.click('[data-testid=lien-nom]')
   let o = await ouverts(s.p)
   noter(`${T} adresse demandée au toucher`, att, JSON.stringify(o), o.length === 1 && o[0].href === att)
   noter(`${T} la carte reste sur le même album`, '9101', String((await carte(s.p)).id), (await carte(s.p)).id === 9101)
@@ -154,7 +154,7 @@ for (const app of APPAREILS.filter((a) => a.largeur < 640)) {
   try {
     await ouvrir(s, false)
     await attendreId(s.p, 9101)
-    const r = await s.p.locator('[data-testid=lien-deezer]').boundingBox()
+    const r = await s.p.locator('[data-testid=lien-nom]').boundingBox()
     const cdp = await s.ctx.newCDPSession(s.p)
     const x0 = r.x + r.width / 2, y0 = r.y + r.height / 2
     const tc = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y0 }] })

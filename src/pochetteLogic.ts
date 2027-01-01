@@ -76,7 +76,7 @@ export function indicesACharger(indice: number, total: number): number[] {
 export const indicePourId = (ordre: readonly { id: number }[], id: number): number => ordre.findIndex((a) => a.id === id)
 
 // ---- Pochette d'un album ----
-export const urlPochetteDeezer = (idAlbum: number): string => `https://api.deezer.com/album/${idAlbum}/image?size=big`
+export const urlPochetteDeezer = (idAlbum: number): string => `https://api.deezer.com/album/${idAlbum}/image?size=xl`
 
 export interface ChoixPochette {
   id: number

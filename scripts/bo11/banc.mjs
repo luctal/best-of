@@ -66,7 +66,7 @@ async function ouvrir(s, { mode = 'pochettes' } = {}) {
   await p.waitForSelector('[data-testid=nombre-albums]')
   await p.evaluate(() => {
     document.getElementById('root').addEventListener('click', (e) => {
-      const el = e.target instanceof Element ? e.target.closest('a[data-testid=lien-deezer]') : null
+      const el = e.target instanceof Element ? e.target.closest('a[data-testid=lien-nom]') : null
       if (!el) return
       if (!e.defaultPrevented) window.__ouverts.push({ href: el.getAttribute('href'), target: el.getAttribute('target') })
       e.preventDefault()
@@ -74,7 +74,7 @@ async function ouvrir(s, { mode = 'pochettes' } = {}) {
   })
   if (mode === 'pochettes') { await p.click('[data-testid=mode-pochettes]'); await p.waitForSelector('[data-testid=carte-pochette]') }
 }
-const carte = (p) => p.evaluate(() => { const c = document.querySelector('[data-testid=carte-pochette]'); if (!c) return null; const a = document.querySelector('[data-testid=lien-deezer]'); return { id: Number(c.dataset.id), indice: Number(c.dataset.indice), rang: Number(c.dataset.rang), numero: document.querySelector('[data-testid=rang-pochette]').textContent, href: a.getAttribute('href'), target: a.getAttribute('target'), image: !!document.querySelector('[data-testid=pochette-image]'), neutreFini: document.querySelector('[data-testid=pochette-neutre]')?.dataset.chargement === 'non', album: document.querySelector('[data-testid=album-pochette]')?.textContent ?? null, artiste: document.querySelector('[data-testid=artiste-pochette]').textContent, marques: [...document.querySelectorAll('[data-testid=marque]')].map((e) => e.textContent), rouge: c.dataset.rouge, infos: document.querySelector('[data-testid=infos-pochette]')?.textContent ?? '', suivantOff: document.querySelector('[data-testid=suivant]').disabled, precedentOff: document.querySelector('[data-testid=precedent]').disabled } })
+const carte = (p) => p.evaluate(() => { const c = document.querySelector('[data-testid=carte-pochette]'); if (!c) return null; const a = document.querySelector('[data-testid=lien-nom]'); return { id: Number(c.dataset.id), indice: Number(c.dataset.indice), rang: Number(c.dataset.rang), numero: document.querySelector('[data-testid=rang-pochette]').textContent, href: a.getAttribute('href'), target: a.getAttribute('target'), image: !!document.querySelector('[data-testid=pochette-image]'), neutreFini: document.querySelector('[data-testid=pochette-neutre]')?.dataset.chargement === 'non', album: document.querySelector('[data-testid=album-pochette]')?.textContent ?? null, artiste: document.querySelector('[data-testid=artiste-pochette]').textContent, marques: [...document.querySelectorAll('[data-testid=marque]')].map((e) => e.textContent), rouge: c.dataset.rouge, infos: document.querySelector('[data-testid=infos-pochette]')?.textContent ?? '', suivantOff: document.querySelector('[data-testid=suivant]').disabled, precedentOff: document.querySelector('[data-testid=precedent]').disabled } })
 const attendreId = (p, id) => p.waitForFunction((n) => Number(document.querySelector('[data-testid=carte-pochette]')?.dataset.id) === n, id)
 const suivant = async (s, id) => { await s.p.click('[data-testid=suivant]'); await attendreId(s.p, id); await pause(200) }
 const total = (p) => p.evaluate(() => Number(document.querySelector('[data-testid=nombre-albums]').dataset.total))
@@ -209,7 +209,7 @@ for (const t of TAILLES) {
           noter(`${T} Deezer ${mode === 'coupe' ? 'coupé' : 'simulé'} : ${nom}`, `${a}${t.nom === 'ordinateur' ? ', nouvel onglet' : ', même fenêtre'}`, `${c.href} | target ${c.target}`, c.href === a && (t.nom === 'ordinateur' ? c.target === '_blank' : c.target === null))
           if (mode === 'coupe') noter(`${T} Deezer coupé : ${nom}`, 'navigation continue ; image neutre sauf si elle vient de la base', `image ${c.image}, neutre fini ${c.neutreFini}`, c.image || c.neutreFini)
           else if (nom.startsWith('avec')) {
-            await s.p.click('[data-testid=lien-deezer]')
+            await s.p.click('[data-testid=lien-nom]')
             const o = await s.p.evaluate(() => window.__ouverts)
             noter(`${T} toucher le bouton`, a, JSON.stringify(o), o.length === 1 && o[0].href === a && (await carte(s.p)).id === l.id)
           }
@@ -228,7 +228,7 @@ for (const t of TAILLES) {
       await pause(1200)
       const g = await s.p.evaluate(() => {
         const r = (sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().toJSON() : null }
-        const cibles = [...document.querySelectorAll('button, a[data-testid=lien-deezer], select, input')].filter((e) => e.offsetParent !== null).map((e) => { const b = e.getBoundingClientRect(); return { nom: e.dataset.testid ?? e.textContent.trim().slice(0, 20), l: Math.round(b.width), h: Math.round(b.height) } })
+        const cibles = [...document.querySelectorAll('button, a[data-testid=lien-nom], select, input')].filter((e) => e.offsetParent !== null).map((e) => { const b = e.getBoundingClientRect(); return { nom: e.dataset.testid ?? e.textContent.trim().slice(0, 20), l: Math.round(b.width), h: Math.round(b.height) } })
         const coupes = [...document.querySelectorAll('[data-nom]')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.slice(0, 30))
         return { carte: r('[data-testid=carte-pochette]'), boutons: r('[data-testid=suivant]'), sh: document.documentElement.scrollHeight, sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth, vh: innerHeight, cibles, coupes, filtres: !!document.querySelector('[data-testid=periode-de]'), suite: !!document.querySelector('[data-testid=afficher-suite]'), repartition: !!document.querySelector('[data-testid=repartition]') }
       })

@@ -9,6 +9,7 @@ import { Ecoute } from './ecoute'
 import { traduireErreur } from './erreursLogic'
 import { classeur, telecharger } from './exporter'
 import { Porte } from './porte'
+import { useEtroit } from './useEtroit'
 import type { AlbumLeger, LigneAllTime } from './types'
 
 type Vue = 'annee' | 'ecoute' | 'porte' | 'all-time'
@@ -24,6 +25,10 @@ export function App() {
   const [allTime, setAllTime] = useState<LigneAllTime[]>([])
   const [code, setCode] = useState<string | null>(null)
   const [export_, setExport] = useState<'repos' | 'encours'>('repos')
+  const [pochettesActives, setPochettesActives] = useState(false) // BO12 : un écran est en mode Pochettes (en-tête compact sur téléphone)
+  const [plus, setPlus] = useState(false)
+  const etroit = useEtroit()
+  const compact = etroit && pochettesActives && (vue === 'annee' || vue === 'all-time')
 
   const derniereAnnee = useRef<number | null>(null) // année la plus récente connue
 
@@ -78,24 +83,42 @@ export function App() {
   const annees = legers ? anneesDisponibles(legers.map((x) => x.annee)) : []
   const api = code === null ? null : apiReelle(code)
 
+  const selecteurAnnee = (court: boolean) => legers && annee !== null && (
+    <label className={court ? 'flex items-center' : 'mb-3 flex items-center gap-3 font-semibold'} htmlFor="annee">
+      <span className={court ? 'sr-only' : ''}>Année</span>
+      <select id="annee" className={`min-h-11 rounded-lg border border-sage bg-fond text-base ${court ? 'px-1' : 'px-3'}`} value={annee} onChange={(e) => setAnnee(Number(e.target.value))}>
+        {annees.map((a) => <option key={a} value={a}>{a}</option>)}
+      </select>
+    </label>
+  )
+  const boutonsOutils = (
+    <>
+      <button type="button" className={`${bouton} whitespace-nowrap bg-mist`} onClick={() => { setPlus(false); exporter() }} disabled={export_ === 'encours' || legers === null}>{export_ === 'encours' ? 'Export…' : 'Exporter en Excel'}</button>
+      {code === null ? (
+        <button type="button" className={`${bouton} bg-mist`} onClick={() => { setPlus(false); aller('porte') }}>Admin</button>
+      ) : (
+        <button type="button" className={`${bouton} whitespace-nowrap bg-mist`} onClick={() => { setPlus(false); oublierCode(); setCode(null); aller('annee') }}>Quitter l'admin</button>
+      )}
+    </>
+  )
+  const bc = compact ? 'min-h-11 rounded-xl px-3 font-titre font-semibold' : bouton
+
   return (
-    <main className="mx-auto max-w-5xl p-3 sm:p-6">
-      <header className="mb-4 flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto font-titre text-2xl font-extrabold sm:text-3xl">Best of</h1>
+    <main className={`mx-auto max-w-5xl ${compact ? 'p-2' : 'p-3'} sm:p-6`}>
+      <header className={`${compact ? 'mb-2' : 'mb-4'} flex flex-wrap items-center gap-2`}>
+        <h1 className={`mr-auto font-titre text-2xl font-extrabold sm:text-3xl ${compact ? 'sr-only' : ''}`}>Best of</h1>
         <nav className="flex flex-wrap gap-2" aria-label="Écrans">
-          <button type="button" className={`${bouton} ${vue === 'annee' || vue === 'porte' ? 'bg-vert-sombre text-fond' : 'bg-mist'}`} onClick={() => aller('annee')}>Année</button>
-          <button type="button" className={`${bouton} ${vue === 'all-time' ? 'bg-vert-sombre text-fond' : 'bg-mist'}`} onClick={() => aller('all-time')}>All time</button>
-          {code !== null && <button type="button" className={`${bouton} ${vue === 'ecoute' ? 'bg-vert-sombre text-fond' : 'bg-mist'}`} onClick={() => aller('ecoute')}>Écoute</button>}
+          <button type="button" className={`${bc} ${vue === 'annee' || vue === 'porte' ? 'bg-vert-sombre text-fond' : 'bg-mist'}`} onClick={() => aller('annee')}>Année</button>
+          <button type="button" className={`${bc} ${vue === 'all-time' ? 'bg-vert-sombre text-fond' : 'bg-mist'}`} onClick={() => aller('all-time')}>All time</button>
+          {code !== null && <button type="button" className={`${bc} ${vue === 'ecoute' ? 'bg-vert-sombre text-fond' : 'bg-mist'}`} onClick={() => aller('ecoute')}>Écoute</button>}
         </nav>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={`${bouton} whitespace-nowrap bg-mist`} onClick={exporter} disabled={export_ === 'encours' || legers === null}>{export_ === 'encours' ? 'Export…' : 'Exporter en Excel'}</button>
-          {code === null ? (
-            <button type="button" className={`${bouton} bg-mist`} onClick={() => aller('porte')}>Admin</button>
-          ) : (
-            <button type="button" className={`${bouton} whitespace-nowrap bg-mist`} onClick={() => { oublierCode(); setCode(null); aller('annee') }}>Quitter l'admin</button>
-          )}
-        </div>
+        {compact ? (
+          <button type="button" data-testid="plus" aria-expanded={plus} className={`${bc} ${plus ? 'bg-vert-sombre text-fond' : 'bg-mist'}`} onClick={() => setPlus((o) => !o)}>Plus</button>
+        ) : (
+          <div className="flex flex-wrap gap-2">{boutonsOutils}</div>
+        )}
       </header>
+      {compact && plus && <div className="mb-2 flex flex-wrap gap-2" data-testid="menu-plus">{boutonsOutils}</div>}
       {erreur && <p className="mb-3 rounded-lg bg-bordeaux/10 p-3 text-bordeaux" role="alert">{erreur}</p>}
       {vue === 'porte' && code === null && (
         <div className="max-w-sm">
@@ -103,17 +126,9 @@ export function App() {
         </div>
       )}
       {!erreur && legers === null && (vue === 'annee' || vue === 'ecoute') && <p>Chargement…</p>}
-      {vue === 'all-time' && <AllTime surChargement={setAllTime} legers={legers} api={api} meilleurs={meilleurs} surChange={recharger} />}
+      {vue === 'all-time' && <AllTime surChargement={setAllTime} legers={legers} api={api} meilleurs={meilleurs} surChange={recharger} surMode={setPochettesActives} />}
       {legers && annee !== null && vue === 'annee' && (
-        <>
-          <label className="mb-3 flex items-center gap-3 font-semibold" htmlFor="annee">
-            Année
-            <select id="annee" className="min-h-11 rounded-lg border border-sage bg-fond px-3 text-base" value={annee} onChange={(e) => setAnnee(Number(e.target.value))}>
-              {annees.map((a) => <option key={a} value={a}>{a}</option>)}
-            </select>
-          </label>
-          <Annee annee={annee} meilleurs={meilleurs} legers={legers} api={api} surChange={recharger} surOuvrirAnnee={setAnnee} />
-        </>
+        <Annee annee={annee} meilleurs={meilleurs} legers={legers} api={api} surChange={recharger} surOuvrirAnnee={setAnnee} selecteur={selecteurAnnee} surMode={setPochettesActives} />
       )}
       {legers && vue === 'ecoute' && api && <Ecoute legers={legers} meilleurs={meilleurs} api={api} surChange={recharger} />}
     </main>

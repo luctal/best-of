@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Api } from './adminApi'
 import { basculerTri, carteAlbum, classer, colonnesPourAnnee, ligneRouge, itemsAnnee, nombreClasses, ordreClassement, texteCellule, texteNumero, trier, triNaturel, triParDefaut, type Tri } from './anneeLogic'
 import { DELAI_RECHERCHE_MS, detailCarteRecherche, DUREE_SURLIGNAGE_MS, rechercheActive, rechercher, texteTotal } from './allTimeLogic'
@@ -18,6 +18,8 @@ interface Props {
   api: Api | null // présent seulement en mode admin
   surChange: () => void // recharge la liste légère et les meilleurs scores
   surOuvrirAnnee: (annee: number) => void // BO5 : un résultat de recherche ouvre l'année de l'album
+  selecteur: (court: boolean) => ReactNode // BO12 : choix de l'année, posé par l'écran (sur la ligne des boutons en mode Pochettes sur téléphone)
+  surMode?: (pochettes: boolean) => void // BO12 : prévient la page que ce mode est actif (en-tête compact)
 }
 
 const champ = 'min-h-11 w-full rounded-lg border border-sage bg-fond px-3 text-base'
@@ -31,13 +33,14 @@ function modeRetenu(): Mode {
   }
 }
 
-export function Annee({ annee, meilleurs, legers, api, surChange, surOuvrirAnnee }: Props) {
+export function Annee({ annee, meilleurs, legers, api, surChange, surOuvrirAnnee, selecteur, surMode }: Props) {
   const [albums, setAlbums] = useState<Album[] | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [tri, setTri] = useState<Tri>(() => triParDefaut(annee))
   const [edition, setEdition] = useState<Album | null>(null)
   const etroit = useEtroit()
   const [mode, setMode] = useState<Mode>(modeRetenu)
+  const [rechercheOuverte, setRechercheOuverte] = useState(false) // BO12 : champ replié derrière un bouton en mode Pochettes sur téléphone
   // Recherche sur toutes les années (BO5)
   const [saisie, setSaisie] = useState('')
   const [terme, setTerme] = useState('')
@@ -124,15 +127,21 @@ export function Annee({ annee, meilleurs, legers, api, surChange, surOuvrirAnnee
     try { window.localStorage.setItem(CLE_MODE, m) } catch { /* tolérer l'absence de localStorage */ }
   }
 
+  const compact = etroit && mode === 'pochettes'
+  useEffect(() => {
+    surMode?.(mode === 'pochettes')
+    return () => surMode?.(false)
+  }, [mode, surMode])
+
   const choixMode = (
-    <div className="mb-3 flex gap-2" role="group" aria-label="Affichage" data-testid="choix-mode">
+    <div className={compact ? 'flex gap-2' : 'mb-3 flex gap-2'} role="group" aria-label="Affichage" data-testid="choix-mode">
       {(['liste', 'pochettes'] as const).map((m) => (
         <button
           key={m}
           type="button"
           data-testid={`mode-${m}`}
           aria-pressed={mode === m}
-          className={`${bouton} ${mode === m ? 'bg-vert-sombre text-fond' : 'bg-mist'}`}
+          className={`${compact ? 'min-h-11 rounded-xl px-3 font-titre font-semibold' : bouton} ${mode === m ? 'bg-vert-sombre text-fond' : 'bg-mist'}`}
           onClick={() => choisirMode(m)}
         >
           {m === 'liste' ? 'Liste' : 'Pochettes'}
@@ -158,28 +167,40 @@ export function Annee({ annee, meilleurs, legers, api, surChange, surOuvrirAnnee
     </div>
   )
 
+  const boutonRecherche = (
+    <button type="button" data-testid="ouvrir-recherche" aria-label="Rechercher" aria-expanded={rechercheOuverte || saisie !== ''} className={`min-h-11 min-w-11 rounded-xl px-2 ${rechercheOuverte || saisie !== '' ? 'bg-vert-sombre text-fond' : 'bg-mist'}`} onClick={() => setRechercheOuverte((o) => !o)}>
+      <svg viewBox="0 0 24 24" className="mx-auto h-5 w-5" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="10" cy="10" r="6" /><path d="M15 15l6 6" /></svg>
+    </button>
+  )
+  const entete = compact ? (
+    <>
+      <div className="mb-2 flex items-center gap-2" data-testid="entete-compact">{selecteur(true)}{choixMode}{boutonRecherche}</div>
+      {(rechercheOuverte || saisie !== '') && boite}
+    </>
+  ) : (
+    <>{selecteur(false)}{choixMode}{boite}</>
+  )
+
   if (erreur) return <p className="rounded-lg bg-bordeaux/10 p-3 text-bordeaux" role="alert">{erreur}</p>
 
   if (modeRecherche) {
     return (
       <section>
-        {choixMode}
-        {boite}
+        {entete}
         {erreurRecherche ? <p className="rounded-lg bg-bordeaux/10 p-3 text-bordeaux" role="alert">{erreurRecherche}</p>
           : !resultatsPrets || terme !== saisie ? <p data-testid="recherche-en-cours">Recherche…</p>
           : <Resultats resultats={resultats} etroit={etroit} surChoisir={choisir} />}
       </section>
     )
   }
-  if (albums === null) return <section>{choixMode}{boite}<p>Chargement…</p></section>
+  if (albums === null) return <section>{entete}<p>Chargement…</p></section>
 
   return (
     <section>
-      {choixMode}
-      {boite}
+      {entete}
       {provisoire && (
-        <p className="mb-2 text-sm italic" data-testid="notes-provisoires">
-          Notes provisoires : calculées sur le meilleur score de {provisoire.anneeSource} ({formaterNombre(provisoire.valeur, 2)})
+        <p className={`${compact ? 'mb-1 text-xs' : 'mb-2 text-sm'} italic`} data-testid="notes-provisoires">
+          {compact ? `Notes provisoires (réf. ${provisoire.anneeSource})` : `Notes provisoires : calculées sur le meilleur score de ${provisoire.anneeSource} (${formaterNombre(provisoire.valeur, 2)})`}
         </p>
       )}
       {mode === 'pochettes' ? (

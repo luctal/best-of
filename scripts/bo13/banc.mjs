@@ -90,7 +90,7 @@ async function session(t) {
 async function poserEcouteur(p) {
   await p.evaluate(() => {
     document.getElementById('root').addEventListener('click', (e) => {
-      const el = e.target instanceof Element ? e.target.closest('a[data-testid=lien-deezer], a[data-testid=lien-nom]') : null
+      const el = e.target instanceof Element ? e.target.closest('a[data-testid=lien-nom]') : null
       if (!el) return
       if (!e.defaultPrevented) window.__ouverts.push({ href: el.getAttribute('href'), target: el.getAttribute('target'), qui: el.dataset.testid })
       e.preventDefault()
@@ -115,7 +115,7 @@ async function ouvrir(s, { ecran, admin, mode }) {
   else if (ecran === 'annee') await p.waitForSelector('[data-testid=nombre-albums]')
   else await p.waitForSelector('[data-testid=tableau-all-time], [data-testid=cartes-all-time]')
 }
-const carte = (p) => p.evaluate(() => { const c = document.querySelector('[data-testid=carte-pochette]'); if (!c) return null; const n = document.querySelector('[data-testid=lien-nom]'); const a = document.querySelector('[data-testid=lien-deezer]'); return { id: Number(c.dataset.id), indice: Number(c.dataset.indice), rang: Number(c.dataset.rang), hrefNom: n.getAttribute('href'), targetNom: n.getAttribute('target'), href: a.getAttribute('href'), image: document.querySelector('[data-testid=pochette-image]')?.getAttribute('src') ?? null, titre: document.querySelector('[data-testid=album-pochette]')?.textContent ?? null, modifier: !!document.querySelector('[data-testid=modifier]'), dialog: !!document.querySelector('[role=dialog]'), hNom: Math.round(n.getBoundingClientRect().height), lNom: Math.round(n.getBoundingClientRect().width), lCarte: Math.round(c.getBoundingClientRect().width) } })
+const carte = (p) => p.evaluate(() => { const c = document.querySelector('[data-testid=carte-pochette]'); if (!c) return null; const n = document.querySelector('[data-testid=lien-nom]'); return { id: Number(c.dataset.id), indice: Number(c.dataset.indice), rang: Number(c.dataset.rang), hrefNom: n.getAttribute('href'), targetNom: n.getAttribute('target'), image: document.querySelector('[data-testid=pochette-image]')?.getAttribute('src') ?? null, titre: document.querySelector('[data-testid=album-pochette]')?.textContent ?? null, modifier: !!document.querySelector('[data-testid=modifier]'), dialog: !!document.querySelector('[role=dialog]'), hNom: Math.round(n.getBoundingClientRect().height), lNom: Math.round(n.getBoundingClientRect().width), lCarte: Math.round(c.getBoundingClientRect().width) } })
 const attendreId = (p, id) => p.waitForFunction((n) => Number(document.querySelector('[data-testid=carte-pochette]')?.dataset.id) === n, id)
 const suivant = async (s, id) => { await s.p.click('[data-testid=suivant]'); await attendreId(s.p, id); await pause(250) }
 const ouverts = (p) => p.evaluate(() => window.__ouverts)
@@ -164,10 +164,6 @@ if (PARTIES.includes('geste') || PARTIES.includes('modifier')) {
         await toucher(s, '[data-testid=album-pochette]')
         o = await ouverts(s.p)
         noter(`${T} : toucher le titre`, `ouvre ${att}`, JSON.stringify(o.map((x) => x.href)), o.length === 1 && o[0].href === att)
-        await videOuverts(s.p)
-        await toucher(s, '[data-testid=lien-deezer]')
-        o = await ouverts(s.p)
-        noter(`${T} : toucher le petit lien « Deezer »`, `ouvre ${att}`, JSON.stringify(o.map((x) => x.href)), o.length === 1 && o[0].href === att && o[0].qui === 'lien-deezer')
         await videOuverts(s.p)
         // le reste de la carte ne fait rien, même en admin
         for (const [nom, sel] of [['pochette', '[data-testid=pochette-neutre], [data-testid=pochette-image]'], ['numéro', '[data-testid=rang-pochette]'], ['infos', '[data-testid=infos-pochette]']]) {
@@ -298,7 +294,7 @@ if (PARTIES.includes('page')) {
       await ouvrir(s, { ecran, admin: true, mode: 'pochettes' }); await pause(800)
       const g = await s.p.evaluate(() => { const r = (sel) => document.querySelector(sel)?.getBoundingClientRect().toJSON(); const cibles = [...document.querySelectorAll('button, a[data-testid]')].filter((e) => e.offsetParent !== null).map((e) => { const b = e.getBoundingClientRect(); return { nom: e.dataset.testid ?? e.textContent.trim().slice(0, 16), h: Math.round(b.height), l: Math.round(b.width) } }); return { mod: r('[data-testid=modifier]'), suiv: r('[data-testid=suivant]'), carte: r('[data-testid=carte-pochette]'), sh: document.documentElement.scrollHeight, sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth, vh: innerHeight, cibles } })
       noter(`${T} : visible sans défiler`, 'carte, Précédent/Suivant et Modifier dans les 800 px ; page ≤ 800', `bas de Modifier ${Math.round(g.mod.bottom)}, bas de la carte ${Math.round(g.carte.bottom)}, bas des boutons ${Math.round(g.suiv.bottom)}, page ${g.sh}/${g.vh}`, g.mod.bottom <= g.vh && g.suiv.bottom <= g.vh && g.carte.bottom <= g.vh && g.sh <= g.vh)
-      const petits = g.cibles.filter((c) => c.h < 44 || c.l < 44).filter((c) => c.nom !== 'lien-deezer')
+      const petits = g.cibles.filter((c) => c.h < 44 || c.l < 44)
       noter(`${T} : cibles ≥ 44 px et pas de défilement horizontal`, 'aucune plus petite (hors petit lien, inchangé depuis BO9) ; scrollWidth ≤ largeur', `${petits.length ? JSON.stringify(petits) : `${g.cibles.length} cibles`} ; ${g.sw}/${g.vw}`, petits.length === 0 && g.sw <= g.vw)
       await s.p.screenshot({ path: `${SORTIE}/bo13_${t.largeur}_${ecran}_admin_800.png` })
     } catch (e) { noter(`${T} : erreur du banc`, 'aucune', String(e.message).split('\n')[0], false) }

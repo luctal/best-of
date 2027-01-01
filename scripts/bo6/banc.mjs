@@ -402,6 +402,7 @@ if (veut('coupe')) {
 if (veut('recherche')) {
   const s = await nouvelleSession(b, 390)
   await ouvrir(s, 2026, 'pochettes')
+  if (await s.p.locator('[data-testid=ouvrir-recherche]').count()) await s.p.click('[data-testid=ouvrir-recherche]') // BO12 : recherche derrière son bouton sur téléphone
   const weezer = (await lire(`select=${COLS}&or=(artiste.ilike.*weezer*,album.ilike.*weezer*)&order=id`)).find((r) => r.annee === 2008)
   await s.p.fill('[data-testid=recherche-annee]', 'weezer')
   await s.p.waitForSelector('[data-testid=nombre-resultats]')
@@ -504,7 +505,7 @@ if (veut('mise_en_page')) {
           const r = (sel) => document.querySelector(sel)?.getBoundingClientRect()
           const c = document.querySelector('[data-testid=carte-pochette]')
           const img = c.querySelector('[data-testid=pochette-image], [data-testid=pochette-neutre]').getBoundingClientRect()
-          const bas = ['[data-testid=pochette-image], [data-testid=pochette-neutre]', '[data-testid=rang-pochette]', '[data-testid=artiste-pochette]', '[data-testid=album-pochette]', '[data-testid=infos-pochette]', '[data-testid=suivant]'].map((q) => document.querySelector(q)?.getBoundingClientRect().bottom ?? 0)
+          const bas = ['[data-testid=pochette-image], [data-testid=pochette-neutre]', '[data-testid=rang-pochette]', '[data-testid=artiste-pochette]', '[data-testid=album-pochette]', '[data-testid=infos-pochette]', ...(window.innerWidth >= 1000 ? [] : ['[data-testid=suivant]'])] /* BO12 : sur ordinateur seuls les boutons peuvent dépasser */.map((q) => document.querySelector(q)?.getBoundingClientRect().bottom ?? 0)
           return { sh: document.documentElement.scrollHeight, ih: window.innerHeight, sw: document.documentElement.scrollWidth, iw: window.innerWidth, basMax: Math.max(...bas), carre: Math.abs(img.width - img.height) < 1, largeurImage: img.width, coupes: [] }
         })
         const coupes = await s.p.evaluate(MOTS_COUPES)

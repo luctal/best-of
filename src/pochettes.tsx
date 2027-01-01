@@ -226,7 +226,7 @@ export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, 
   }
 
   return (
-    <div data-testid="pochettes" className="flex flex-col items-center gap-3">
+    <div data-testid="pochettes" className="flex flex-col items-center gap-2">
       <div
         data-testid="carte-pochette"
         data-id={album.id}
@@ -234,14 +234,14 @@ export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, 
         data-rang={album.rang ?? ''}
         data-rouge={rouge ? 'oui' : 'non'}
         data-carte
-        className={`w-full max-w-sm select-none rounded-xl border p-3 ${rouge ? 'border-bordeaux bg-rose/40 text-bordeaux' : 'border-mist'}`}
+        className={`w-full max-w-md select-none rounded-xl border p-2 sm:p-3 ${rouge ? 'border-bordeaux bg-rose/40 text-bordeaux' : 'border-mist'}`}
         style={style}
         onPointerDown={debut}
         onPointerMove={mouvement}
         onPointerUp={fin}
         onPointerCancel={annule}
       >
-        <div className="mx-auto" style={{ width: 'min(100%, 17rem, 22vh)' }}>
+        <div className="mx-auto" style={{ width: 'min(100%, 26rem, 48vh)' }}>
           {p !== undefined && p !== NEUTRE ? (
             <img
               key={cle}
@@ -257,30 +257,15 @@ export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, 
             <PochetteNeutre artiste={album.artiste} album={album.album} chargement={p === undefined} />
           )}
         </div>
-        <div className="relative mt-2">
-          <p className="text-center font-titre text-2xl font-extrabold tabular-nums" data-testid="rang-pochette" aria-live="polite">
-            {album.numero}
-          </p>
-          <a
-            href={lien.href}
-            {...(lien.nouvelOnglet ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-            aria-label={lien.libelle}
-            title={lien.libelle}
-            data-testid="lien-deezer"
-            data-identifie={lien.identifie ? 'oui' : 'non'}
-            data-appareil={APPAREIL}
-            draggable={false}
-            onClick={surClicDeezer}
-            className="absolute right-0 top-1/2 flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-lg px-1 text-xs font-bold underline"
-          >
-            Deezer
-          </a>
-        </div>
+        <p className="mt-2 text-center font-titre text-2xl font-extrabold tabular-nums" data-testid="rang-pochette" aria-live="polite">
+          {album.numero}
+        </p>
         <a
           href={lien.href}
           {...(lien.nouvelOnglet ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
           aria-label={lien.libelle}
           data-testid="lien-nom"
+          data-identifie={lien.identifie ? 'oui' : 'non'}
           data-appareil={APPAREIL}
           draggable={false}
           onClick={surClicDeezer}
@@ -303,7 +288,7 @@ export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, 
           </p>
         )}
       </div>
-      <div className="flex w-full max-w-sm gap-3">
+      <div className="flex w-full max-w-md gap-2">
         <button type="button" className="min-h-11 min-w-11 flex-1 rounded-xl bg-mist px-4 font-titre font-semibold disabled:opacity-40" data-testid="precedent" disabled={i <= 0 || phase === 'sortie'} onClick={() => aller('precedent')}>Précédent</button>
         {admin && surEdition && <button type="button" className="min-h-11 min-w-11 rounded-xl bg-rose px-4 font-titre font-semibold text-bordeaux" data-testid="modifier" onClick={() => surEdition(album.id)}>Modifier</button>}
         <button type="button" className="min-h-11 min-w-11 flex-1 rounded-xl bg-vert-sombre px-4 font-titre font-semibold text-fond disabled:opacity-40" data-testid="suivant" disabled={i >= n - 1 || phase === 'sortie'} onClick={() => aller('suivant')}>Suivant</button>
