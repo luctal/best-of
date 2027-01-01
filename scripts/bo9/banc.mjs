@@ -233,7 +233,10 @@ for (const largeur of [360, 390, 1100]) {
     noter(`${T} toucher le logo en admin`, 'ouvre Deezer, pas de fenêtre de modification, même album', `ouvert ${u}, fenêtre ${await s.p.locator('[role=dialog]').count()}, album ${await carteId(s.p)}`, u === 'https://www.deezer.com/album/1111' && (await s.p.locator('[role=dialog]').count()) === 0 && (await carteId(s.p)) === 9101)
     const r = await centre(s.p.locator('[data-testid=rang-pochette]'))
     await tapA(s, r.x, r.y - 6); await pause(400)
-    noter(`${T} toucher la carte en admin (non régression)`, 'la fenêtre de modification s\'ouvre', `fenêtre ${await s.p.locator('[role=dialog]').count()}`, (await s.p.locator('[role=dialog]').count()) === 1)
+    // BO13 : toucher le numéro ne fait plus rien ; la modification s'ouvre par le bouton « Modifier »
+    noter(`${T} toucher le numéro en admin (BO13)`, 'rien : pas de fenêtre', `fenêtre ${await s.p.locator('[role=dialog]').count()}`, (await s.p.locator('[role=dialog]').count()) === 0)
+    await s.p.click('[data-testid=modifier]'); await pause(400)
+    noter(`${T} bouton Modifier en admin (BO13)`, 'la fenêtre de modification s\'ouvre', `fenêtre ${await s.p.locator('[role=dialog]').count()}`, (await s.p.locator('[role=dialog]').count()) === 1)
     await s.p.screenshot({ path: `${SORTIE}/bo9_${largeur}_admin.png` })
     if (s.etat.interdits.length) noter(`${T} admin écriture`, 'aucune', s.etat.interdits.join(','), false)
     await fermer(s)

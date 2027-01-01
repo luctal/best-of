@@ -52,6 +52,13 @@ export async function chargerAnnee(annee: number): Promise<Album[]> {
   return (await lirePages('*', (q) => q.eq('annee', annee))).map(versAlbum)
 }
 
+// BO13 : une ligne complète par son id (modification depuis All time). null si la ligne n'existe plus.
+export async function chargerAlbum(id: number): Promise<Album | null> {
+  const { data, error } = await supabase.from('albums').select('*').eq('id', id).limit(1)
+  if (error) throw new Error(error.message)
+  return data.length > 0 ? versAlbum(data[0] as unknown as Record<string, unknown>) : null
+}
+
 export async function chargerTous(): Promise<Album[]> {
   return (await lirePages('*')).map(versAlbum)
 }

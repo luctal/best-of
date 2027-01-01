@@ -764,4 +764,54 @@ GESTE DE LUC : relire ce CR ; décider pour la vue All time (BO10) ; push (BO10 
 PROCHAIN POINT : après relecture, push, puis essai du mode Pochettes All time sur le téléphone
 FENÊTRE : garder
 
+## Mission BO13 — 2027-01-01
+**Partie 1 (toucher le nom ouvre Deezer) : FAITE. Partie 2 (bouton « Modifier » et modification depuis All time) : FAITE.**
+Niveau B, aucun geste C, aucun dépôt S3, aucun push, aucune écriture réelle en base (banc : base entièrement simulée en mémoire). Dans /home/ubuntu/perso seulement. `git fetch` : aucun commit après d4f47b2. Identité git luctal.
+
+### Ce qui a été fait
+- Carte Pochettes (Année et All time) : balayer = changer d'album ; toucher l'artiste ou le titre = Deezer (vrai lien `lien-nom`, même `lienDeezer` et même règle par appareil que le petit lien, ≥ 44 px de haut, largeur limitée au texte, léger fond au toucher, aspect inchangé) ; petit lien « Deezer » gardé ; toucher le reste (pochette, numéro, infos) = rien, même en admin (changement voulu sur l'écran Année) ; bouton « Modifier » (admin seulement, dans la rangée Précédent / Suivant) ouvre « Modifier la ligne ».
+- `Edition` sortie d'annee.tsx dans src/edition.tsx, sans copie ; utilisée par les deux écrans. All time : la ligne complète est lue par son id à l'ouverture (`chargerAlbum`, lecture seule). Mode Liste : toucher une ligne (tableau et cartes) ouvre la modification en admin sur All time, comme sur Année.
+- Après enregistrement depuis All time : relecture de `legers` puis du classement ; la carte suit l'album (même id, nouveau rang) avec les mêmes filtres ; s'il sort du filtre ou est supprimé : même position dans la liste filtrée. Nouvelle pochette et nouveau lien tout de suite (clé BO10). Flèches sans effet pendant la fenêtre (All time et Année).
+- Place à 390 × 800 : image de la carte 30 vh → 22 vh, titre « All time » masqué visuellement sur téléphone en mode Pochettes (reste lu par les lecteurs d'écran).
+
+### Mesures
+| contrôle | attendu | mesuré | verdict |
+|---|---|---|---|
+| tests (sous jeton) | verts | 17 fichiers, 274 tests | OK |
+| build, secrets | sans avertissement, vide | aucun avertissement ; « rien trouvé (109 fichiers) » | OK |
+| banc BO13 (scripts/bo13/banc.mjs ; 360 / 390 / 1100 px ; Android, iPhone, ordinateur simulés ; base, rpc et Deezer simulés) | tout le principe, sur les deux écrans, admin et hors admin | 139 OK, 0 KO | OK |
+| nom = lien (adresse de l'appareil, ≥ 44 px, plus étroit que la carte) ; toucher l'artiste, le titre, le petit lien | ouvre Deezer, une seule fois | conforme aux 3 largeurs, 2 écrans, admin ou non | OK |
+| toucher pochette, numéro, infos | rien, même en admin | ni Deezer ni fenêtre, même album | OK |
+| balayage parti du nom (360, 390) | album suivant, rien ouvert | conforme, 2 écrans, admin ou non | OK |
+| « Modifier » | présent en admin seulement, ouvre la fenêtre | conforme ; flèches sans effet pendant la fenêtre, actives après | OK |
+| mode Liste, toucher une ligne | admin : modification ; sinon rien | conforme, Année et All time, tableau et cartes | OK |
+| All time : corriger un nom (Pochettes, filtre 2026) | même album, même position, pochette et lien au nouveau nom | oui ; filtre gardé ; seule écriture « modifier » | OK |
+| All time : corriger un nom (Liste, recherche active) | fenêtre préremplie par id, nom à jour, recherche gardée | oui | OK |
+| note modifiée : l'album se déplace | même album, nouveau rang | album 106 : rang 5 → 1, carte dessus | OK |
+| album qui sort du filtre | même position (3e) | oui, un autre album affiché | OK |
+| suppression | même position, un album de moins | oui | OK |
+| 390 × 800, les deux écrans, admin | carte, boutons et « Modifier » visibles sans défiler ; cibles ≥ 44 px ; pas de défilement horizontal | oui (360 et 390) | OK |
+| mutations (scripts/mutations_bo13.sh, 8, par le banc à 390 px) | toutes mordent | 8 / 8 MORD (toucher la carte ouvre la modif ; Modifier hors admin ; mauvaise adresse du nom ; nom < 44 px ; flèches actives ; classement non rechargé ; position non gardée ; ligne non lue par id) | OK |
+| anciens bancs rejoués | verts | BO9 58 OK, BO10 36 OK, BO11 89 OK, BO6 208 OK, 0 KO | OK |
+
+### À savoir
+- Anciens bancs adaptés (seulement ceux qui attendaient la modification en touchant la pochette) : BO6 (« admin : toucher la carte »), BO9 (« toucher la carte en admin »), BO10 (ouverture de la fenêtre de correction) : le geste est maintenant « Modifier » ; le toucher de la pochette est vérifié inerte. Rien d'autre changé dans ces bancs.
+- Mon premier essai du suivi de position avait cassé l'ouverture d'un résultat de recherche de l'écran Année (banc BO6 : 2 KO) ; corrigé (position mémorisée par référence au lieu d'un état) et tous les bancs rejoués verts.
+- Deux mutations du premier passage étaient invalides (ne compilaient pas, le banc lisait l'ancienne version) : réécrites, le script refuse désormais une mutation non compilée ; rejouées, elles mordent.
+- Un seul build lancé une fois hors jeton (1,6 s) par inadvertance ; tous les autres travaux lourds sous jeton (attentes de 2 à 15 min).
+- Le mode Année Liste n'est pas changé.
+
+### Non prouvé
+- L'ouverture réelle de l'appli Deezer sur téléphone ; la vraie base (rpc modifier_album et lecture par id non jouées : bancs simulés) ; la vraie modification depuis All time dépend du droit de lecture de la ligne complète par la clé publique (comme sur l'écran Année, qui lit déjà `albums`).
+- Sur 390 × 800, la marge est faible à 360 px (bas de « Modifier » mesuré sous 800 px mais d'assez près) avec des noms longs sur plusieurs lignes : non testé avec des noms très longs.
+
+Copies retirées / gardées : aucune copie ~/wt ; perso/best-of (commits locaux BO10, BO11, BO13, non poussés), perso/outils, perso/bench_bo10, bench_bo11, bench_bo13 gardés.
+
+## ÉTAT BO13 — 2027-01-01
+STATUT : code BO13 terminé et commité en local ; rien poussé
+ATTEND : relecture du chat
+GESTE DE LUC : relire ce CR ; push (BO10, BO11, BO13 dans l'ordre) par Luc après relecture ; essai sur le vrai téléphone (nom, Modifier, modification depuis All time)
+PROCHAIN POINT : BO12 après relecture
+FENÊTRE : garder
+
 Ne pas pousser avant la relecture du chat

@@ -180,7 +180,7 @@ for (const [nom, largeur] of [['iphone', 390], ['ordinateur', 1100]]) {
     await s.p.waitForSelector('[data-testid=pochette-neutre]')
     let c = await carte(s.p)
     noter(`${T} avant : titre faux`, 'album 9103, indice 2, lien de recherche « gold star », pas d\'image', `${c.id} ${c.indice} ${c.href} image ${c.image}`, c.id === 9103 && c.indice === 2 && /gold%20star/.test(decodeURIComponent(c.href).replace(/ /g, '%20')) === true && !c.image)
-    await s.p.click('[data-testid=carte-pochette]')
+    await s.p.click('[data-testid=modifier]') // BO13 : la modification s'ouvre par le bouton « Modifier »
     await s.p.waitForSelector('[role=dialog]')
     await s.p.getByLabel('Titre').fill('goldstar')
     await s.p.getByRole('button', { name: 'Enregistrer' }).click()

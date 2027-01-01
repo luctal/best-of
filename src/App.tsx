@@ -27,8 +27,8 @@ export function App() {
 
   const derniereAnnee = useRef<number | null>(null) // année la plus récente connue
 
-  const recharger = useCallback(() => {
-    Promise.all([chargerLegers(), chargerMeilleurs()]).then(
+  const recharger = useCallback((): Promise<void> => {
+    return Promise.all([chargerLegers(), chargerMeilleurs()]).then(
       ([l, m]) => {
         setErreur(null)
         setLegers(l)
@@ -43,7 +43,7 @@ export function App() {
     )
   }, [])
 
-  useEffect(recharger, [recharger])
+  useEffect(() => { void recharger() }, [recharger])
 
   // Lien direct #all-time et bouton retour du navigateur : l'adresse commande l'écran.
   useEffect(() => {
@@ -103,7 +103,7 @@ export function App() {
         </div>
       )}
       {!erreur && legers === null && (vue === 'annee' || vue === 'ecoute') && <p>Chargement…</p>}
-      {vue === 'all-time' && <AllTime surChargement={setAllTime} legers={legers} />}
+      {vue === 'all-time' && <AllTime surChargement={setAllTime} legers={legers} api={api} meilleurs={meilleurs} surChange={recharger} />}
       {legers && annee !== null && vue === 'annee' && (
         <>
           <label className="mb-3 flex items-center gap-3 font-semibold" htmlFor="annee">

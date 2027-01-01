@@ -45,7 +45,7 @@ function useFile() {
 }
 
 export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, surVu, surEdition }: Props) {
-  const [indice, setIndice] = useState(0)
+  const dernierI = useRef(0) // dernière position connue : gardée quand l'album affiché disparaît (suppression, sortie du filtre)
   const [idSuivi, setIdSuivi] = useState<number | null>(null) // la carte reste sur cet album si l'ordre change (correction)
   const [dx, setDx] = useState(0)
   const [phase, setPhase] = useState<'repos' | 'glisse' | 'sortie' | 'entree'>('repos')
@@ -59,7 +59,7 @@ export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, 
   const enfiler = useFile()
 
   const n = ordre.length
-  const i = indiceSuivi(ordre, idSuivi, indice)
+  const i = indiceSuivi(ordre, idSuivi, dernierI.current)
   const album = ordre[i]
 
   useEffect(() => () => { if (minuteur.current) clearTimeout(minuteur.current) }, [])
@@ -69,10 +69,17 @@ export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, 
     if (aVoir === null) return
     const k = indicePourId(ordre, aVoir)
     if (k < 0) return
-    setIndice(k)
     setIdSuivi(aVoir)
     surVu?.()
   }, [aVoir, ordre, surVu])
+
+  // La carte mémorise l'album affiché : si l'ordre change (modification, rechargement), elle le suit ; s'il disparaît, elle garde sa position.
+  const idAffiche = ordre[i]?.id ?? null
+  useEffect(() => {
+    dernierI.current = i
+    // ne remplace l'album suivi que s'il n'est plus dans la liste (ou pas encore choisi) : un choix fait dans le même rendu (résultat de recherche) est gardé
+    setIdSuivi((cur) => (cur !== null && ordre.some((x) => x.id === cur) ? cur : idAffiche))
+  }, [idAffiche, i, ordre])
 
   // Pochettes de l'album affiché, des deux suivants et du précédent : jamais toute l'année.
   useEffect(() => {
@@ -134,7 +141,6 @@ export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, 
       const largeur = geste.current?.largeur ?? 320
       const sens = sensDoigt !== 0 ? sensDoigt : d === 'suivant' ? -1 : 1 // suivant : la carte part vers la gauche
       if (sansAnimation()) {
-        setIndice(cible)
         setIdSuivi(ordre[cible]?.id ?? null)
         setDx(0)
         setPhase('repos')
@@ -143,7 +149,6 @@ export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, 
       setPhase('sortie')
       setDx(sens * largeur * 1.2)
       minuteur.current = setTimeout(() => {
-        setIndice(cible)
         setIdSuivi(ordre[cible]?.id ?? null)
         setDx(0)
         setPhase('entree')
@@ -192,12 +197,11 @@ export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, 
     if (!estToucher(ddx, ddy)) g.bouge = true // plus de « clic » après un balayage
     if (g.horizontal === true) aller(d, d === 'retour' ? 0 : ddx < 0 ? -1 : 1)
     else { setPhase('repos'); setDx(0) }
-    // le clic qui suit un balayage est ignoré par surClic
+    // le clic qui suit un balayage est ignoré par surClicDeezer
     if (g.bouge) dernierBalayage.current = performance.now()
     geste.current = null
   }
   function surClicDeezer(e: React.MouseEvent) {
-    e.stopPropagation() // n'ouvre jamais la modification
     if (performance.now() - dernierBalayage.current < 200) e.preventDefault() // un balayage parti du logo n'ouvre pas Deezer
   }
   function annule() {
@@ -206,10 +210,6 @@ export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, 
     setDx(0)
   }
   const dernierBalayage = useRef(-Infinity)
-  function surClic() {
-    if (performance.now() - dernierBalayage.current < 200) return // un balayage n'ouvre jamais la modification
-    if (admin && album) surEdition?.(album.id)
-  }
 
   if (!album) return <p data-testid="aucun-album">Aucun album</p>
 
@@ -234,16 +234,14 @@ export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, 
         data-rang={album.rang ?? ''}
         data-rouge={rouge ? 'oui' : 'non'}
         data-carte
-        className={`w-full max-w-sm select-none rounded-xl border p-3 ${rouge ? 'border-bordeaux bg-rose/40 text-bordeaux' : 'border-mist'} ${admin ? 'cursor-pointer' : ''}`}
+        className={`w-full max-w-sm select-none rounded-xl border p-3 ${rouge ? 'border-bordeaux bg-rose/40 text-bordeaux' : 'border-mist'}`}
         style={style}
         onPointerDown={debut}
         onPointerMove={mouvement}
         onPointerUp={fin}
         onPointerCancel={annule}
-        onClick={surClic}
-        {...(admin ? { role: 'button', tabIndex: 0, onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && surEdition?.(album.id) } : {})}
       >
-        <div className="mx-auto" style={{ width: 'min(100%, 17rem, 30vh)' }}>
+        <div className="mx-auto" style={{ width: 'min(100%, 17rem, 22vh)' }}>
           {p !== undefined && p !== NEUTRE ? (
             <img
               key={cle}
@@ -278,11 +276,22 @@ export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, 
             Deezer
           </a>
         </div>
-        <p className="mt-1 break-words text-center text-lg font-semibold leading-tight" data-nom data-testid="artiste-pochette">
+        <a
+          href={lien.href}
+          {...(lien.nouvelOnglet ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+          aria-label={lien.libelle}
+          data-testid="lien-nom"
+          data-appareil={APPAREIL}
+          draggable={false}
+          onClick={surClicDeezer}
+          className="mx-auto mt-1 flex min-h-11 w-fit max-w-full flex-col justify-center rounded-lg px-2 text-inherit no-underline active:bg-mist/70"
+        >
+        <p className="break-words text-center text-lg font-semibold leading-tight" data-nom data-testid="artiste-pochette">
           {album.artiste}
           {album.aVerifier && <span className="ml-1 text-xs font-normal text-ambre" data-testid="a-verifier">à vérifier</span>}
         </p>
         {album.album && <p className="break-words text-center leading-tight" data-nom data-testid="album-pochette">{album.album}</p>}
+        </a>
         {album.marques.length > 0 && (
           <p className="text-center text-xs text-ambre" data-testid="marques-pochette">
             {album.marques.map((m) => <span key={m} className="mx-1" data-testid="marque">{m}</span>)}
@@ -296,6 +305,7 @@ export function Pochettes({ ordre, admin = false, clavier = true, aVoir = null, 
       </div>
       <div className="flex w-full max-w-sm gap-3">
         <button type="button" className="min-h-11 min-w-11 flex-1 rounded-xl bg-mist px-4 font-titre font-semibold disabled:opacity-40" data-testid="precedent" disabled={i <= 0 || phase === 'sortie'} onClick={() => aller('precedent')}>Précédent</button>
+        {admin && surEdition && <button type="button" className="min-h-11 min-w-11 rounded-xl bg-rose px-4 font-titre font-semibold text-bordeaux" data-testid="modifier" onClick={() => surEdition(album.id)}>Modifier</button>}
         <button type="button" className="min-h-11 min-w-11 flex-1 rounded-xl bg-vert-sombre px-4 font-titre font-semibold text-fond disabled:opacity-40" data-testid="suivant" disabled={i >= n - 1 || phase === 'sortie'} onClick={() => aller('suivant')}>Suivant</button>
       </div>
     </div>

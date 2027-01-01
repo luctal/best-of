@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
 import { anneesPresentes, detailCarteAllTime, EXPLICATION, filtrer, filtreReplieActif, FILTRES_VIDES, formaterCentile, formaterEntier, formaterNote, itemsAllTime, marques, nomAlbum, PAS_TRANCHE, repartition, resteAAfficher, texteTotal, trancheSuivante, type Filtres, type Top } from './allTimeLogic'
 import { trierParRang } from './allTimeLogic'
-import { chargerAllTime } from './donnees'
+import type { Api } from './adminApi'
+import { chargerAlbum, chargerAllTime } from './donnees'
+import { Edition } from './edition'
 import { traduireErreur } from './erreursLogic'
 import { Pochettes } from './pochettes'
 import { CLE_MODE_ALL_TIME, lireMode, type Mode } from './pochetteLogic'
-import type { AlbumLeger, LigneAllTime } from './types'
+import type { Album, AlbumLeger, LigneAllTime } from './types'
 import { useEtroit } from './useEtroit'
 
 interface Props {
   surChargement?: (lignes: LigneAllTime[]) => void // la page parente garde les lignes pour l'export
   legers?: AlbumLeger[] | null // BO11 : identifiants Deezer (absents de la vue), rapprochés par id
+  api?: Api | null // BO13 : présent seulement en mode admin (modification d'une ligne)
+  meilleurs?: Record<number, number>
+  surChange?: () => Promise<void> | void // recharge la liste légère et les meilleurs scores (App)
 }
 
 function modeRetenu(): Mode {
@@ -38,7 +43,7 @@ function Marques({ l }: { l: LigneAllTime }) {
   )
 }
 
-export function AllTime({ surChargement, legers = null }: Props) {
+export function AllTime({ surChargement, legers = null, api = null, meilleurs = {}, surChange }: Props) {
   const [lignes, setLignes] = useState<LigneAllTime[] | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [filtres, setFiltres] = useState<Filtres>(FILTRES_VIDES)
@@ -46,6 +51,9 @@ export function AllTime({ surChargement, legers = null }: Props) {
   const etroit = useEtroit()
   const [mode, setMode] = useState<Mode>(modeRetenu)
   const [filtresOuverts, setFiltresOuverts] = useState(false)
+  const [version, setVersion] = useState(0) // incrémentée après une modification : relit le classement
+  const [edition, setEdition] = useState<Album | null>(null)
+  const [erreurEdition, setErreurEdition] = useState<string | null>(null)
 
   useEffect(() => {
     const t0 = performance.now()
@@ -57,13 +65,33 @@ export function AllTime({ surChargement, legers = null }: Props) {
       },
       (e) => setErreur(traduireErreur(e)),
     )
-  }, [surChargement])
+  }, [surChargement, version])
 
   const filtrees = useMemo(() => (lignes ? filtrer(lignes, filtres) : []), [lignes, filtres])
   const annees = useMemo(() => (lignes ? anneesPresentes(lignes) : []), [lignes])
   const parAnnee = useMemo(() => repartition(filtrees), [filtrees])
   const idsDeezer = useMemo(() => new Map((legers ?? []).map((x) => [x.id, x.deezer_album_id] as const)), [legers])
   const cartes = useMemo(() => (mode === 'pochettes' ? itemsAllTime(filtrees, idsDeezer) : []), [mode, filtrees, idsDeezer])
+
+  // Modification : la ligne complète (cœurs, morceaux, mois…) n'est pas dans la vue : lue par son id à l'ouverture.
+  async function ouvrirEdition(id: number) {
+    if (!api) return
+    setErreurEdition(null)
+    try {
+      const a = await chargerAlbum(id)
+      if (a) setEdition(a)
+      else setErreurEdition("Cette ligne n'existe plus.")
+    } catch (e) {
+      setErreurEdition(traduireErreur(e))
+    }
+  }
+  async function finEdition(change: boolean) {
+    setEdition(null)
+    if (!change) return
+    try { await surChange?.() } catch { /* l'erreur est affichée par la page parente */ }
+    setVersion((v) => v + 1)
+  }
+  const cliquable = (id: number) => (api ? { role: 'button', tabIndex: 0, onClick: () => ouvrirEdition(id), onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && ouvrirEdition(id) } : {})
 
   function choisirMode(m: Mode) {
     setMode(m)
@@ -90,7 +118,7 @@ export function AllTime({ surChargement, legers = null }: Props) {
 
   return (
     <section>
-      <h2 className="font-titre text-xl font-extrabold">All time</h2>
+      <h2 className={`font-titre text-xl font-extrabold ${mode === 'pochettes' && etroit ? 'sr-only' : ''}`}>All time</h2>
       <div className="my-2 flex gap-2" role="group" aria-label="Affichage" data-testid="choix-mode">
         {(['liste', 'pochettes'] as const).map((m) => (
           <button key={m} type="button" data-testid={`mode-${m}`} aria-pressed={mode === m} className={`min-h-11 rounded-xl px-5 font-titre font-semibold ${mode === m ? 'bg-vert-sombre text-fond' : 'bg-mist'}`} onClick={() => choisirMode(m)}>
@@ -127,14 +155,15 @@ export function AllTime({ surChargement, legers = null }: Props) {
         </div>)}
       </div>
 
+      {erreurEdition && <p className="mb-3 rounded-lg bg-bordeaux/10 p-3 text-bordeaux" role="alert">{erreurEdition}</p>}
       {filtrees.length === 0 && <p className="rounded-lg bg-mist/50 p-3">Aucun album pour ce filtre.</p>}
 
-      {filtrees.length > 0 && mode === 'pochettes' && <Pochettes key={JSON.stringify(filtres)} ordre={cartes} />}
+      {filtrees.length > 0 && mode === 'pochettes' && <Pochettes key={JSON.stringify(filtres)} ordre={cartes} admin={api !== null} clavier={edition === null} surEdition={ouvrirEdition} />}
 
       {filtrees.length > 0 && mode === 'liste' && etroit && (
         <ul className="space-y-2" data-testid="cartes-all-time">
           {visibles.map((l) => (
-            <li key={l.id} data-carte className="rounded-lg border border-mist px-3 py-2">
+            <li key={l.id} data-carte data-id={l.id} className={`rounded-lg border border-mist px-3 py-2 ${api ? 'cursor-pointer' : ''}`} {...cliquable(l.id)}>
               <p className="break-words font-semibold" data-nom>{nomAlbum(l)}<Marques l={l} /></p>
               <p className="mt-0.5 text-sm tabular-nums">
                 {detailCarteAllTime(l).map((g, i) => (
@@ -157,7 +186,7 @@ export function AllTime({ surChargement, legers = null }: Props) {
           </thead>
           <tbody>
             {visibles.map((l) => (
-              <tr key={l.id} className="border-b border-mist">
+              <tr key={l.id} data-id={l.id} className={`border-b border-mist ${api ? 'cursor-pointer hover:bg-fond-2' : ''}`} {...cliquable(l.id)}>
                 <td className="px-2 py-2 align-top tabular-nums">{l.rang_all_time}</td>
                 <td className="break-words px-2 py-2 align-top">{l.artiste}</td>
                 <td className="break-words px-2 py-2 align-top">{l.album ?? ''}<Marques l={l} /></td>
@@ -187,6 +216,7 @@ export function AllTime({ surChargement, legers = null }: Props) {
           </ul>
         </div>
       )}
+      {api && edition && <Edition ligne={edition} meilleurs={meilleurs} legers={legers ?? []} api={api} surFin={finEdition} />}
     </section>
   )
 }

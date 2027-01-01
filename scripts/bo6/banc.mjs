@@ -471,8 +471,12 @@ if (veut('admin')) {
     noter(`${L} admin : petit geste`, 'fenêtre fermée', `fenêtres ${await s.p.locator('[role=dialog]').count()}`, (await s.p.locator('[role=dialog]').count()) === 0)
     if (tactile) await s.p.locator('[data-testid=carte-pochette]').tap({ position: { x: 60, y: 60 } }); else await s.p.locator('[data-testid=carte-pochette]').click({ position: { x: 60, y: 60 } })
     await pause(500)
+    // BO13 : toucher la pochette ne fait plus rien ; la modification s'ouvre par le bouton « Modifier »
+    const ouvertCarte = await s.p.locator('[role=dialog]').count()
+    noter(`${L} admin : toucher la pochette (BO13)`, 'rien : fenêtre fermée', `fenêtres ${ouvertCarte}`, ouvertCarte === 0)
+    await s.p.click('[data-testid=modifier]'); await pause(500)
     const ouvert2 = await s.p.locator('[role=dialog]').count()
-    noter(`${L} admin : toucher la carte`, 'ouvre la modification', `fenêtres ${ouvert2}`, ouvert2 === 1)
+    noter(`${L} admin : bouton Modifier (BO13)`, 'ouvre la modification', `fenêtres ${ouvert2}`, ouvert2 === 1)
     if (ouvert2) { await s.p.screenshot({ path: `${SORTIE}/bo6_${largeur}_admin_modif.png` }); await s.p.getByRole('button', { name: 'Annuler' }).click() }
     noter(`${L} admin : aucune écriture`, 'aucun appel rpc autre que verifier_code', `${interdits.length} appel(s) refusé(s)`, interdits.length === 0)
     await s.ctx.close()
